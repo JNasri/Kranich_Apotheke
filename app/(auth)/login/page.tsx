@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
-import { promiseToast } from "../../../components/toasts/promiseToast";
+import { toast } from "react-toastify";
 
 export default function LoginPage() {
+  const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -14,33 +16,47 @@ export default function LoginPage() {
     e.preventDefault();
     setLoading(true);
 
-    const loginAction = new Promise(async (resolve, reject) => {
-      try {
-        const result = await signIn("credentials", {
-          username,
-          password,
-          redirect: false,
-        });
-
-        if (result?.error) {
-          reject(new Error("Invalid credentials"));
-        } else {
-          window.location.replace("/dashboard?login=success");
-          resolve(result);
-        }
-      } catch (err) {
-        reject(err);
-      }
-    });
-
     try {
-      await promiseToast({
-        promise: loginAction,
-        pending: "Verifying your credentials...",
-        error: "Login failed. Please check your username and password.",
+      toast.loading("Verifying your credentials...", {
+        toastId: "login",
+        position: "top-center",
       });
-    } catch (err) {
-      console.error("Login error captured:", err);
+
+      const result = await signIn("credentials", {
+        username,
+        password,
+        redirect: false,
+        redirectTo: "/dashboard?login=success",
+      });
+
+      if (!result?.ok || result.error) {
+        toast.update("login", {
+          render: "Login failed. Please check your username and password.",
+          type: "error",
+          isLoading: false,
+          autoClose: 2000,
+        });
+        setLoading(false);
+        return;
+      }
+
+      toast.update("login", {
+        render: "Successfully signed in!",
+        type: "success",
+        isLoading: false,
+        autoClose: 800,
+      });
+
+      router.replace(result.url ?? "/dashboard?login=success");
+      router.refresh();
+    } catch (error) {
+      console.error("Login error captured:", error);
+      toast.update("login", {
+        render: "Login failed. Please check your username and password.",
+        type: "error",
+        isLoading: false,
+        autoClose: 2000,
+      });
       setLoading(false);
     }
   };
