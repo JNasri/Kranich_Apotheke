@@ -36,6 +36,7 @@ const initialClockAction: ClockActionState = {
 
 export function EmployeeClock() {
   const [code, setCode] = useState("");
+  const [selectedCode, setSelectedCode] = useState("");
   const [lookup, setLookup] = useState<ClockLookupState>(initialLookup);
   const [clockAction, setClockAction] =
     useState<ClockActionState>(initialClockAction);
@@ -54,10 +55,13 @@ export function EmployeeClock() {
     setCode(nextCode);
     setLookup(initialLookup);
     setClockAction(initialClockAction);
+    setSelectedCode("");
 
     if (nextCode.length === 3) {
       startLookup(async () => {
-        setLookup(await findEmployeeByCode(nextCode));
+        const result = await findEmployeeByCode(nextCode);
+        setLookup(result);
+        setSelectedCode(result.status === "success" ? nextCode : "");
         setCode("");
       });
     }
@@ -65,6 +69,7 @@ export function EmployeeClock() {
 
   function clearCode() {
     setCode("");
+    setSelectedCode("");
     setLookup(initialLookup);
     setClockAction(initialClockAction);
   }
@@ -81,7 +86,7 @@ export function EmployeeClock() {
 
   function submitClockEvent(event: "clock-in" | "clock-out") {
     startClockAction(async () => {
-      const result = await recordClockEvent(code, event);
+      const result = await recordClockEvent(selectedCode, event);
       setClockAction(result);
 
       if (result.status === "success") {

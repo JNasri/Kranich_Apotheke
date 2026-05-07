@@ -5,20 +5,22 @@ const prisma = new PrismaClient();
 
 async function main() {
   // Hash the password (10 = salt rounds, higher = more secure but slower)
-  const hashedPassword = await bcrypt.hash("employee123", 10);
+  const hashedPassword = await bcrypt.hash("123456789", 10);
 
   // Create the admin user (upsert = create if not exists, update if exists)
   const employee = await prisma.user.upsert({
-    where: { username: "employee" },
+    where: { username: "nasri" },
     update: {
-      employeeCode: "123",
+      password: hashedPassword,
     },
     create: {
-      username: "employee",
+      username: "nasri",
       password: hashedPassword,
-      name: "NY",
-      role: "EMPLOYEE",
-      employeeCode: "123",
+      name: "Nasir",
+      role: "ADMIN",
+    },
+    select: {
+      username: true,
     },
   });
 

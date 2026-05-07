@@ -100,26 +100,30 @@ export async function recordClockEvent(
   }
 
   const now = new Date();
+  const { startOfDay, endOfDay } = getDayRange(now);
 
   if (event === "clock-in") {
-    const openEntry = await prisma.timeEntry.findFirst({
+    const todayEntry = await prisma.timeEntry.findFirst({
       where: {
         userId: employee.id,
-        clockIn: { not: null },
-        clockOut: null,
+        clockIn: {
+          gte: startOfDay,
+          lt: endOfDay,
+        },
       },
       orderBy: {
-        createdAt: "desc",
+        clockIn: "desc",
       },
       select: {
         id: true,
+        clockOut: true,
       },
     });
 
-    if (openEntry) {
+    if (todayEntry) {
       return {
         status: "error",
-        message: `${employee.name} is already clocked in.`,
+        message: `${employee.name} has already clocked in today.`,
       };
     }
 
@@ -141,11 +145,14 @@ export async function recordClockEvent(
   const openEntry = await prisma.timeEntry.findFirst({
     where: {
       userId: employee.id,
-      clockIn: { not: null },
+      clockIn: {
+        gte: startOfDay,
+        lt: endOfDay,
+      },
       clockOut: null,
     },
     orderBy: {
-      createdAt: "desc",
+      clockIn: "desc",
     },
     select: {
       id: true,
@@ -153,9 +160,29 @@ export async function recordClockEvent(
   });
 
   if (!openEntry) {
+    const todayEntry = await prisma.timeEntry.findFirst({
+      where: {
+        userId: employee.id,
+        clockIn: {
+          gte: startOfDay,
+          lt: endOfDay,
+        },
+      },
+      select: {
+        clockOut: true,
+      },
+    });
+
+    if (todayEntry?.clockOut) {
+      return {
+        status: "error",
+        message: `${employee.name} has already clocked out today.`,
+      };
+    }
+
     return {
       status: "error",
-      message: `${employee.name} does not have an open shift to clock out from.`,
+      message: `${employee.name} has not clocked in today.`,
     };
   }
 
@@ -183,9 +210,22 @@ function revalidateClockViews() {
   revalidatePath("/dashboard-employee");
 }
 
+function getDayRange(date: Date) {
+  const startOfDay = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate()
+  );
+  const endOfDay = new Date(startOfDay);
+  endOfDay.setDate(endOfDay.getDate() + 1);
+
+  return { startOfDay, endOfDay };
+}
+
 function formatClockTime(date: Date) {
   return new Intl.DateTimeFormat("en", {
     hour: "numeric",
     minute: "2-digit",
+    hour12: false,
   }).format(date);
 }

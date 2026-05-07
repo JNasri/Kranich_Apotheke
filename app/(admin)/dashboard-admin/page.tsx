@@ -1,36 +1,132 @@
 import Link from "next/link";
 import {
-  Activity,
-  ArrowUpRight,
   ClipboardList,
+  Pencil,
   Plus,
   ShieldCheck,
   Users,
 } from "lucide-react";
+import { ActiveShiftsCard } from "@/components/admin/active-shifts-card";
+import { AdminClockCalendar } from "@/components/admin/admin-clock-calendar";
+import { EditClockRecordsModal } from "@/components/admin/edit-clock-records-modal";
+import { DeleteUserButton } from "@/components/buttons/delete-user-button";
+import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
-export default async function AdminDashboard() {
-  const [employeeCount, adminCount, activeShifts, recentUsers] =
-    await Promise.all([
-      prisma.user.count({ where: { role: "EMPLOYEE" } }),
-      prisma.user.count({ where: { role: "ADMIN" } }),
-      prisma.timeEntry.count({
-        where: { clockIn: { not: null }, clockOut: null },
-      }),
-      prisma.user.findMany({
-        orderBy: { createdAt: "desc" },
-        select: {
-          id: true,
-          name: true,
-          username: true,
-          role: true,
-          createdAt: true,
+type AdminDashboardProps = {
+  searchParams: Promise<{ from?: string | string[]; to?: string | string[] }>;
+};
+
+export default async function AdminDashboard({
+  searchParams,
+}: AdminDashboardProps) {
+  const params = await searchParams;
+  const todayValue = formatDateInputValue(new Date());
+  const fromValue = getDateParam(params.from) ?? todayValue;
+  const toValue = getDateParam(params.to) ?? fromValue;
+  const { startDate, endDate } = getDateFilterRange(fromValue, toValue);
+  const { startDate: todayStartDate, endDate: todayEndDate } =
+    getDateFilterRange(todayValue, todayValue);
+  const selectedFromValue = formatDateInputValue(startDate);
+  const selectedToValue = formatDateInputValue(
+    new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate() - 1)
+  );
+
+  const [
+    session,
+    employeeCount,
+    adminCount,
+    employees,
+    recentUsers,
+    clockRecords,
+    activeShiftRecords,
+  ] = await Promise.all([
+    auth(),
+    prisma.user.count({ where: { role: "EMPLOYEE" } }),
+    prisma.user.count({ where: { role: "ADMIN" } }),
+    prisma.user.findMany({
+      where: { role: "EMPLOYEE" },
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        name: true,
+        username: true,
+        employeeCode: true,
+      },
+    }),
+    prisma.user.findMany({
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        name: true,
+        username: true,
+        role: true,
+        createdAt: true,
+      },
+      take: 5,
+    }),
+    prisma.timeEntry.findMany({
+      where: {
+        clockIn: {
+          gte: startDate,
+          lt: endDate,
         },
-        take: 5,
-      }),
-    ]);
+        user: {
+          role: "EMPLOYEE",
+        },
+      },
+      orderBy: { clockIn: "desc" },
+      select: {
+        id: true,
+        clockIn: true,
+        clockOut: true,
+        user: {
+          select: {
+            id: true,
+            name: true,
+            username: true,
+            employeeCode: true,
+          },
+        },
+      },
+    }),
+    prisma.timeEntry.findMany({
+      where: {
+        clockIn: {
+          gte: todayStartDate,
+          lt: todayEndDate,
+        },
+        user: {
+          role: "EMPLOYEE",
+        },
+      },
+      orderBy: { clockIn: "desc" },
+      select: {
+        id: true,
+        clockIn: true,
+        clockOut: true,
+        user: {
+          select: {
+            name: true,
+            username: true,
+            employeeCode: true,
+          },
+        },
+      },
+    }),
+  ]);
 
   const totalUsers = employeeCount + adminCount;
+  const currentUserId = (session?.user as { id?: string } | undefined)?.id;
+  const clockSummaries = getClockSummaries(clockRecords);
+  const activeShiftRows = activeShiftRecords.map((record) => ({
+    id: record.id,
+    name: record.user.name,
+    username: record.user.username,
+    employeeCode: record.user.employeeCode,
+    clockIn: record.clockIn?.toISOString() ?? new Date().toISOString(),
+    clockOut: record.clockOut?.toISOString() ?? null,
+  }));
 
   return (
     <main className="flex-1 text-zinc-950">
@@ -45,13 +141,16 @@ export default async function AdminDashboard() {
             </p>
           </div>
 
-          <Link
-            href="/dashboard-admin/users/new"
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-700/25"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            Add user
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <EditClockRecordsModal employees={employees} today={todayValue} />
+            <Link
+              href="/dashboard-admin/users/new"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-700/25"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Add user
+            </Link>
+          </div>
         </section>
 
         <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
@@ -74,61 +173,24 @@ export default async function AdminDashboard() {
               detail="Can manage user access"
               icon={<ShieldCheck className="size-5" aria-hidden="true" />}
             />
-            <MetricCard
-              label="Active shifts"
-              value={activeShifts}
-              detail="Open clock-in records"
-              icon={<Activity className="size-5" aria-hidden="true" />}
+            <ActiveShiftsCard
+              value={activeShiftRecords.length}
+              activeShiftRecords={activeShiftRows}
             />
           </section>
 
-          <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold tracking-tight">
-                  Access control
-                </h2>
-                <p className="mt-1 text-sm text-zinc-600">
-                  Create employee or admin accounts with a username and initial
-                  password.
-                </p>
-              </div>
-              <Link
-                href="/dashboard-admin/users/new"
-                className="inline-flex size-9 items-center justify-center rounded-lg border border-zinc-200 text-zinc-700 transition hover:bg-zinc-50"
-                aria-label="Open add user page"
-              >
-                <ArrowUpRight className="size-4" aria-hidden="true" />
-              </Link>
-            </div>
-            <div className="mt-6 grid gap-3">
-              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
-                <p className="text-sm font-semibold text-emerald-950">
-                  Recommended next step
-                </p>
-                <p className="mt-1 text-sm text-emerald-800">
-                  Add your first admin backup account, then invite employees as
-                  their shifts are scheduled.
-                </p>
-              </div>
-              <Link
-                href="/dashboard-admin/users/new"
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-zinc-950 px-4 text-sm font-semibold text-white transition hover:bg-zinc-800"
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                Create account
-              </Link>
-            </div>
-          </section>
+          <AdminClockCalendar
+            summaries={clockSummaries}
+            selectedFrom={selectedFromValue}
+            selectedTo={selectedToValue}
+          />
 
-          <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
+          <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm lg:col-span-2">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-semibold tracking-tight">
-                  Recent users
-                </h2>
+                <h2 className="text-lg font-semibold tracking-tight">Users</h2>
                 <p className="mt-1 text-sm text-zinc-600">
-                  Latest accounts added to the system.
+                  List of all users in the system.
                 </p>
               </div>
             </div>
@@ -143,21 +205,35 @@ export default async function AdminDashboard() {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-zinc-950">
                         {user.name}
+                        <span className="ml-2 rounded-full border border-zinc-200 px-2 text-xs font-semibold text-zinc-700">
+                          {user.role === "ADMIN" ? "Admin" : "Employee"}
+                        </span>
                       </p>
                       <p className="truncate text-sm text-zinc-500">
                         @{user.username}
                       </p>
                     </div>
+
                     <div className="flex shrink-0 items-center gap-3">
-                      <span className="rounded-full border border-zinc-200 px-2.5 py-1 text-xs font-semibold text-zinc-700">
-                        {user.role === "ADMIN" ? "Admin" : "Employee"}
-                      </span>
                       <span className="hidden text-xs text-zinc-500 sm:inline">
                         {user.createdAt.toLocaleDateString("en-US", {
                           month: "short",
                           day: "numeric",
                         })}
                       </span>
+                      <Link
+                        href={`/dashboard-admin/users/edit/${user.id}`}
+                        className="inline-flex size-8 items-center justify-center rounded-lg border border-zinc-200 text-zinc-700 transition hover:bg-zinc-50"
+                        aria-label={`Edit ${user.name}`}
+                      >
+                        <Pencil className="size-4" aria-hidden="true" />
+                      </Link>
+                      {user.id !== currentUserId ? (
+                        <DeleteUserButton
+                          userId={user.id}
+                          userName={user.name}
+                        />
+                      ) : null}
                     </div>
                   </div>
                 ))
@@ -199,4 +275,94 @@ function MetricCard({
       <p className="mt-1 text-sm text-zinc-500">{detail}</p>
     </div>
   );
+}
+
+function getClockSummaries(
+  records: Array<{
+    clockIn: Date | null;
+    clockOut: Date | null;
+    user: {
+      id: string;
+      name: string;
+      username: string;
+      employeeCode: string | null;
+    };
+  }>
+) {
+  const summaries = new Map<
+    string,
+    {
+      employeeKey: string;
+      name: string;
+      username: string;
+      employeeCode: string | null;
+      entryCount: number;
+      totalMinutes: number;
+      hasOpenEntry: boolean;
+    }
+  >();
+  const now = new Date();
+
+  for (const record of records) {
+    const summary = summaries.get(record.user.id) ?? {
+      employeeKey: record.user.id,
+      name: record.user.name,
+      username: record.user.username,
+      employeeCode: record.user.employeeCode,
+      entryCount: 0,
+      totalMinutes: 0,
+      hasOpenEntry: false,
+    };
+    const clockOut = record.clockOut ?? now;
+
+    summary.entryCount += 1;
+    summary.hasOpenEntry ||= !record.clockOut;
+
+    if (record.clockIn) {
+      summary.totalMinutes += Math.max(
+        0,
+        Math.round((clockOut.getTime() - record.clockIn.getTime()) / 60000)
+      );
+    }
+
+    summaries.set(record.user.id, summary);
+  }
+
+  return Array.from(summaries.values()).sort((a, b) =>
+    a.name.localeCompare(b.name)
+  );
+}
+
+function getDateParam(value: string | string[] | undefined) {
+  const rawValue = Array.isArray(value) ? value[0] : value;
+
+  if (!rawValue || !/^\d{4}-\d{2}-\d{2}$/.test(rawValue)) return null;
+
+  return rawValue;
+}
+
+function getDateFilterRange(fromValue: string, toValue: string) {
+  const fromDate = parseDateInputValue(fromValue);
+  const toDate = parseDateInputValue(toValue);
+  const startDate = fromDate <= toDate ? fromDate : toDate;
+  const rangeEndDate = fromDate <= toDate ? toDate : fromDate;
+  const endDate = new Date(rangeEndDate);
+
+  endDate.setDate(endDate.getDate() + 1);
+
+  return { startDate, endDate };
+}
+
+function parseDateInputValue(value: string) {
+  const [year, month, day] = value.split("-").map(Number);
+
+  return new Date(year, month - 1, day);
+}
+
+function formatDateInputValue(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
 }

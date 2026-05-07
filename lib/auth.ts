@@ -8,9 +8,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   ...authConfig,
   providers: [
     Credentials({
+      credentials: {
+        username: { label: "Username", type: "text" },
+        password: { label: "Password", type: "password" },
+      },
       async authorize(credentials) {
         const username = String(credentials?.username ?? "").trim();
-        const password = credentials?.password as string;
+        const password = String(credentials?.password ?? "");
 
         if (!username || !password) return null;
 
@@ -20,6 +24,12 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
               equals: username,
               mode: "insensitive",
             },
+          },
+          select: {
+            id: true,
+            name: true,
+            password: true,
+            role: true,
           },
         });
 

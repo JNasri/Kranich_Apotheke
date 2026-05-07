@@ -2,6 +2,7 @@
 
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
@@ -107,13 +108,11 @@ export async function createUser(
       role: role as "ADMIN" | "EMPLOYEE",
       employeeCode: role === "EMPLOYEE" ? employeeCode : null,
     },
+    select: { id: true },
   });
 
   revalidatePath("/dashboard-admin");
   revalidatePath("/dashboard-admin/users/new");
 
-  return {
-    status: "success",
-    message: `${name} was added as ${role === "ADMIN" ? "an admin" : "an employee"}.`,
-  };
+  redirect("/dashboard-admin?user=created");
 }
