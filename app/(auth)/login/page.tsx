@@ -40,12 +40,7 @@ export default function LoginPage() {
         return;
       }
 
-      toast.update("login", {
-        render: "Successfully signed in!",
-        type: "success",
-        isLoading: false,
-        autoClose: 800,
-      });
+      toast.dismiss("login");
 
       router.replace(result.url ?? "/dashboard?login=success");
       router.refresh();
