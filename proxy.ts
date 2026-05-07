@@ -19,6 +19,9 @@ export default auth((req) => {
   // 1. Handle /dashboard rewrite
   if (isDashboard) {
     if (!isLoggedIn) return NextResponse.redirect(new URL("/login", nextUrl));
+    if (role !== "ADMIN" && role !== "EMPLOYEE") {
+      return NextResponse.redirect(new URL("/login", nextUrl));
+    }
     const target = role === "ADMIN" ? "/dashboard-admin" : "/dashboard-employee";
     return NextResponse.rewrite(new URL(target, nextUrl));
   }

@@ -25,16 +25,7 @@ export default function LoginPage() {
         if (result?.error) {
           reject(new Error("Invalid credentials"));
         } else {
-          const sessionResponse = await fetch("/api/auth/session");
-          const session = (await sessionResponse.json()) as {
-            user?: { role?: string };
-          };
-          const dashboardHref =
-            session.user?.role === "ADMIN"
-              ? "/dashboard-admin?login=success"
-              : "/dashboard-employee?login=success";
-
-          window.location.replace(dashboardHref);
+          window.location.replace("/dashboard?login=success");
           resolve(result);
         }
       } catch (err) {
