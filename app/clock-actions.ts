@@ -204,7 +204,7 @@ export async function recordClockEvent(
 }
 
 function revalidateClockViews() {
-  revalidatePath("/clock");
+  revalidatePath("/");
   revalidatePath("/");
   revalidatePath("/dashboard-admin");
   revalidatePath("/dashboard-employee");

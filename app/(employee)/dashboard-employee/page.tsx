@@ -81,7 +81,7 @@ export default async function EmployeeDashboard() {
 
             <div className="mt-5 grid gap-2">
               <Link
-                href="/clock"
+                href="/"
                 className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 active:translate-y-px"
               >
                 <Clock3 className="size-4" aria-hidden="true" />
