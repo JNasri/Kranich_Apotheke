@@ -16,7 +16,16 @@ export default auth((req) => {
   const isEmployeeRoute = nextUrl.pathname.startsWith("/employee") || nextUrl.pathname.startsWith("/dashboard-employee");
 
 
-  // 1. Handle /dashboard rewrite
+  // 1. Redirect logged-in users away from login page only when their role is usable.
+  if (isLoginPage && isLoggedIn) {
+    if (role === "ADMIN" || role === "EMPLOYEE") {
+      return NextResponse.redirect(new URL("/dashboard", nextUrl));
+    }
+
+    return NextResponse.next();
+  }
+
+  // 2. Handle /dashboard rewrite
   if (isDashboard) {
     if (!isLoggedIn) return NextResponse.redirect(new URL("/login", nextUrl));
     if (role !== "ADMIN" && role !== "EMPLOYEE") {
@@ -26,21 +35,16 @@ export default auth((req) => {
     return NextResponse.rewrite(new URL(target, nextUrl));
   }
 
-  // 2. Protect Admin routes
+  // 3. Protect Admin routes
   if (isAdminRoute) {
     if (!isLoggedIn) return NextResponse.redirect(new URL("/login", nextUrl));
     if (role !== "ADMIN") return NextResponse.redirect(new URL("/dashboard", nextUrl));
   }
 
-  // 3. Protect Employee routes
+  // 4. Protect Employee routes
   if (isEmployeeRoute) {
     if (!isLoggedIn) return NextResponse.redirect(new URL("/login", nextUrl));
     if (role !== "EMPLOYEE") return NextResponse.redirect(new URL("/dashboard", nextUrl));
-  }
-
-  // 4. Redirect logged-in users away from login page
-  if (isLoginPage && isLoggedIn) {
-    return NextResponse.redirect(new URL("/dashboard", nextUrl));
   }
 
   if (nextUrl.pathname === "/") {
