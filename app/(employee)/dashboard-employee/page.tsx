@@ -6,6 +6,10 @@ import {
   TimerReset,
 } from "lucide-react";
 import Link from "next/link";
+import {
+  APP_TIME_ZONE,
+  formatClockTimeInAppTimeZone,
+} from "@/lib/app-time";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
@@ -122,11 +126,15 @@ export default async function EmployeeDashboard() {
                       </div>
                       <div>
                         <p className="text-sm font-semibold text-zinc-950">
-                          {(entry.clockIn ?? entry.createdAt).toLocaleDateString("en-US", {
-                            weekday: "short",
-                            month: "short",
-                            day: "numeric",
-                          })}
+                          {(entry.clockIn ?? entry.createdAt).toLocaleDateString(
+                            "en-US",
+                            {
+                              timeZone: APP_TIME_ZONE,
+                              weekday: "short",
+                              month: "short",
+                              day: "numeric",
+                            }
+                          )}
                         </p>
                         <p className="mt-1 text-sm text-zinc-500">
                           {entry.clockIn ? formatTime(entry.clockIn) : "No clock in"}{" "}
@@ -161,9 +169,5 @@ export default async function EmployeeDashboard() {
 }
 
 function formatTime(date: Date) {
-  return date.toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: false,
-  });
+  return formatClockTimeInAppTimeZone(date);
 }

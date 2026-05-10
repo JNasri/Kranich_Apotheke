@@ -11,6 +11,10 @@ import { AdminClockCalendar } from "@/components/admin/admin-clock-calendar";
 import { EditClockRecordsModal } from "@/components/admin/edit-clock-records-modal";
 import { DeleteUserButton } from "@/components/buttons/delete-user-button";
 import { auth } from "@/lib/auth";
+import {
+  formatDateInputValueInAppTimeZone,
+  getDateRangeInAppTimeZone,
+} from "@/lib/app-time";
 import { prisma } from "@/lib/prisma";
 
 type AdminDashboardProps = {
@@ -21,16 +25,14 @@ export default async function AdminDashboard({
   searchParams,
 }: AdminDashboardProps) {
   const params = await searchParams;
-  const todayValue = formatDateInputValue(new Date());
+  const todayValue = formatDateInputValueInAppTimeZone(new Date());
   const fromValue = getDateParam(params.from) ?? todayValue;
   const toValue = getDateParam(params.to) ?? fromValue;
   const { startDate, endDate } = getDateFilterRange(fromValue, toValue);
   const { startDate: todayStartDate, endDate: todayEndDate } =
     getDateFilterRange(todayValue, todayValue);
-  const selectedFromValue = formatDateInputValue(startDate);
-  const selectedToValue = formatDateInputValue(
-    new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate() - 1)
-  );
+  const selectedFromValue = fromValue <= toValue ? fromValue : toValue;
+  const selectedToValue = fromValue <= toValue ? toValue : fromValue;
 
   const [
     session,
@@ -342,27 +344,13 @@ function getDateParam(value: string | string[] | undefined) {
 }
 
 function getDateFilterRange(fromValue: string, toValue: string) {
-  const fromDate = parseDateInputValue(fromValue);
-  const toDate = parseDateInputValue(toValue);
-  const startDate = fromDate <= toDate ? fromDate : toDate;
-  const rangeEndDate = fromDate <= toDate ? toDate : fromDate;
-  const endDate = new Date(rangeEndDate);
+  const range = getDateRangeInAppTimeZone(fromValue, toValue);
 
-  endDate.setDate(endDate.getDate() + 1);
+  if (!range) {
+    const today = formatDateInputValueInAppTimeZone(new Date());
 
-  return { startDate, endDate };
-}
+    return getDateRangeInAppTimeZone(today, today)!;
+  }
 
-function parseDateInputValue(value: string) {
-  const [year, month, day] = value.split("-").map(Number);
-
-  return new Date(year, month - 1, day);
-}
-
-function formatDateInputValue(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-
-  return `${year}-${month}-${day}`;
+  return range;
 }

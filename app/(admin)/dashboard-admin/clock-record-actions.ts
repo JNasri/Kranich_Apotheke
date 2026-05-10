@@ -2,6 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
+import {
+  formatDateInputValueInAppTimeZone,
+  formatTimeInputValueInAppTimeZone,
+  getDateRangeInAppTimeZone,
+  isDateInputValue,
+  parseDateAndTimeInAppTimeZone,
+} from "@/lib/app-time";
 import { prisma } from "@/lib/prisma";
 
 export type EditableClockRecord = {
@@ -31,7 +38,10 @@ type DateRangeInput = {
 
 type SaveClockRecordsInput = DateRangeInput & {
   records: EditableClockRecord[];
-  deletedRecordIds: string[];
+};
+
+type DeleteClockRecordInput = DateRangeInput & {
+  recordId: string;
 };
 
 export async function getEmployeeClockRecords({
@@ -85,9 +95,9 @@ export async function getEmployeeClockRecords({
         : "No clock records found for this selection.",
     records: records.map((record) => ({
       id: record.id,
-      date: formatDateInputValue(record.clockIn),
-      clockInTime: formatTimeInputValue(record.clockIn),
-      clockOutTime: formatTimeInputValue(record.clockOut),
+      date: formatDateInputValueInAppTimeZone(record.clockIn),
+      clockInTime: formatTimeInputValueInAppTimeZone(record.clockIn),
+      clockOutTime: formatTimeInputValueInAppTimeZone(record.clockOut),
     })),
   };
 }
@@ -97,7 +107,6 @@ export async function saveEmployeeClockRecords({
   from,
   to,
   records,
-  deletedRecordIds,
 }: SaveClockRecordsInput): Promise<ClockRecordActionResult> {
   const access = await assertAdminAccess();
 
@@ -121,16 +130,12 @@ export async function saveEmployeeClockRecords({
     };
   }
 
-  if (records.length === 0 && deletedRecordIds.length === 0) {
+  if (records.length === 0) {
     return {
       status: "error",
-      message: "Add, edit, or remove at least one clock record before saving.",
+      message: "Add or edit at least one clock record before saving.",
     };
   }
-
-  const sanitizedDeletedRecordIds = [
-    ...new Set(deletedRecordIds.filter(Boolean)),
-  ];
 
   for (const record of records) {
     if (!isDateInputValue(record.date)) {
@@ -147,9 +152,12 @@ export async function saveEmployeeClockRecords({
       };
     }
 
-    const clockIn = parseDateAndTimeInputValue(record.date, record.clockInTime);
+    const clockIn = parseDateAndTimeInAppTimeZone(
+      record.date,
+      record.clockInTime
+    );
     const clockOut = record.clockOutTime
-      ? parseDateAndTimeInputValue(record.date, record.clockOutTime)
+      ? parseDateAndTimeInAppTimeZone(record.date, record.clockOutTime)
       : null;
 
     if (!clockIn || (record.clockOutTime && !clockOut)) {
@@ -175,23 +183,13 @@ export async function saveEmployeeClockRecords({
   }
 
   await prisma.$transaction([
-    ...(sanitizedDeletedRecordIds.length > 0
-      ? [
-          prisma.timeEntry.deleteMany({
-            where: {
-              userId: employeeId,
-              id: { in: sanitizedDeletedRecordIds },
-            },
-          }),
-        ]
-      : []),
     ...records.map((record) => {
-      const clockIn = parseDateAndTimeInputValue(
+      const clockIn = parseDateAndTimeInAppTimeZone(
         record.date,
         record.clockInTime
       );
       const clockOut = record.clockOutTime
-        ? parseDateAndTimeInputValue(record.date, record.clockOutTime)
+        ? parseDateAndTimeInAppTimeZone(record.date, record.clockOutTime)
         : null;
 
       if (!clockIn) {
@@ -228,6 +226,58 @@ export async function saveEmployeeClockRecords({
   return getEmployeeClockRecords({ employeeId, from, to });
 }
 
+export async function deleteEmployeeClockRecord({
+  employeeId,
+  recordId,
+  from,
+  to,
+}: DeleteClockRecordInput): Promise<ClockRecordActionResult> {
+  const access = await assertAdminAccess();
+
+  if (!access.ok) return access;
+
+  const employee = await getEmployee(employeeId);
+
+  if (!employee || !recordId) {
+    return {
+      status: "error",
+      message: "Choose a valid clock record.",
+    };
+  }
+
+  const range = getDateFilterRange(from, to);
+
+  if (!range) {
+    return {
+      status: "error",
+      message: "Choose a valid date or period.",
+    };
+  }
+
+  const result = await prisma.timeEntry.deleteMany({
+    where: {
+      id: recordId,
+      userId: employeeId,
+      clockIn: {
+        gte: range.startDate,
+        lt: range.endDate,
+      },
+    },
+  });
+
+  if (result.count === 0) {
+    return {
+      status: "error",
+      message: "That clock record could not be found.",
+    };
+  }
+
+  revalidatePath("/dashboard-admin");
+  revalidatePath("/dashboard-employee");
+
+  return getEmployeeClockRecords({ employeeId, from, to });
+}
+
 async function assertAdminAccess() {
   const session = await auth();
 
@@ -255,58 +305,5 @@ async function getEmployee(employeeId: string) {
 }
 
 function getDateFilterRange(fromValue: string, toValue: string) {
-  if (!isDateInputValue(fromValue) || !isDateInputValue(toValue)) return null;
-
-  const fromDate = parseDateInputValue(fromValue);
-  const toDate = parseDateInputValue(toValue);
-  const startDate = fromDate <= toDate ? fromDate : toDate;
-  const rangeEndDate = fromDate <= toDate ? toDate : fromDate;
-  const endDate = new Date(rangeEndDate);
-
-  endDate.setDate(endDate.getDate() + 1);
-
-  return { startDate, endDate };
-}
-
-function isDateInputValue(value: string) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value);
-}
-
-function parseDateInputValue(value: string) {
-  const [year, month, day] = value.split("-").map(Number);
-
-  return new Date(year, month - 1, day);
-}
-
-function parseDateAndTimeInputValue(dateValue: string, timeValue: string) {
-  if (!isDateInputValue(dateValue) || !/^\d{2}:\d{2}$/.test(timeValue)) {
-    return null;
-  }
-
-  const [year, month, day] = dateValue.split("-").map(Number);
-  const [hours, minutes] = timeValue.split(":").map(Number);
-  const date = new Date(year, month - 1, day, hours, minutes);
-
-  if (Number.isNaN(date.getTime())) return null;
-
-  return date;
-}
-
-function formatDateInputValue(date: Date | null) {
-  if (!date) return "";
-
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-
-  return `${year}-${month}-${day}`;
-}
-
-function formatTimeInputValue(date: Date | null) {
-  if (!date) return "";
-
-  const hours = String(date.getHours()).padStart(2, "0");
-  const minutes = String(date.getMinutes()).padStart(2, "0");
-
-  return `${hours}:${minutes}`;
+  return getDateRangeInAppTimeZone(fromValue, toValue);
 }

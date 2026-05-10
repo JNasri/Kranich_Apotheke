@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { ArrowLeft, Check, Delete, Loader2, LogIn, LogOut } from "lucide-react";
 import {
   findEmployeeByCode,
@@ -40,14 +40,42 @@ export function EmployeeClock() {
   const [lookup, setLookup] = useState<ClockLookupState>(initialLookup);
   const [clockAction, setClockAction] =
     useState<ClockActionState>(initialClockAction);
+  const [confirmation, setConfirmation] =
+    useState<Extract<ClockActionState, { status: "success" }> | null>(null);
   const [isLookupPending, startLookup] = useTransition();
   const [isClockPending, startClockAction] = useTransition();
 
   const isModalOpen = lookup.status === "success";
+  const isOverlayOpen = isLookupPending || isModalOpen || confirmation;
   const maskedCode = code.padEnd(3, " ");
 
+  useEffect(() => {
+    if (!isModalOpen || isClockPending || confirmation) {
+      return;
+    }
+
+    const timeout = window.setTimeout(() => {
+      clearCode();
+    }, 20000);
+
+    return () => window.clearTimeout(timeout);
+  }, [isModalOpen, isClockPending, confirmation]);
+
+  useEffect(() => {
+    if (!confirmation) {
+      return;
+    }
+
+    const timeout = window.setTimeout(() => {
+      setConfirmation(null);
+      clearCode();
+    }, 4000);
+
+    return () => window.clearTimeout(timeout);
+  }, [confirmation]);
+
   function addDigit(digit: string) {
-    if (code.length >= 3 || isLookupPending || isClockPending) {
+    if (code.length >= 3 || isOverlayOpen || isClockPending) {
       return;
     }
 
@@ -72,6 +100,7 @@ export function EmployeeClock() {
     setSelectedCode("");
     setLookup(initialLookup);
     setClockAction(initialClockAction);
+    setConfirmation(null);
   }
 
   function removeLastDigit() {
@@ -90,9 +119,7 @@ export function EmployeeClock() {
       setClockAction(result);
 
       if (result.status === "success") {
-        window.setTimeout(() => {
-          clearCode();
-        }, 1000);
+        setConfirmation(result);
       }
     });
   }
@@ -155,7 +182,7 @@ export function EmployeeClock() {
                     key={key}
                     type="button"
                     onClick={clearCode}
-                    className="flex aspect-square items-center justify-center rounded-lg border border-zinc-300 bg-white text-xs font-bold uppercase text-zinc-600 shadow-sm transition hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-700/25 sm:text-sm"
+                    className="flex aspect-square items-center justify-center rounded-lg border border-zinc-300 bg-white text-xs font-bold uppercase text-zinc-600 shadow-sm transition hover:border-emerald-700 hover:bg-emerald-50 active:scale-[0.98] active:border-emerald-700 active:bg-emerald-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-700/25 sm:text-sm"
                   >
                     Clear
                   </button>
@@ -169,7 +196,7 @@ export function EmployeeClock() {
                     type="button"
                     onClick={removeLastDigit}
                     aria-label="Delete last digit"
-                    className="flex aspect-square items-center justify-center rounded-lg border border-zinc-300 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-700/25"
+                    className="flex aspect-square items-center justify-center rounded-lg border border-zinc-300 bg-white text-zinc-700 shadow-sm transition hover:border-emerald-700 hover:bg-emerald-50 active:scale-[0.98] active:border-emerald-700 active:bg-emerald-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-700/25"
                   >
                     <Delete className="size-6" aria-hidden="true" />
                   </button>
@@ -181,7 +208,7 @@ export function EmployeeClock() {
                   key={key}
                   type="button"
                   onClick={() => addDigit(key)}
-                  className="flex aspect-square items-center justify-center rounded-lg border border-zinc-300 bg-white text-3xl font-bold shadow-sm transition hover:border-emerald-700 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-700/25 sm:text-4xl"
+                  className="flex aspect-square items-center justify-center rounded-lg border border-zinc-300 bg-white text-3xl font-bold shadow-sm transition hover:border-emerald-700 hover:bg-emerald-50 active:scale-[0.98] active:border-emerald-700 active:bg-emerald-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-700/25 sm:text-4xl"
                 >
                   {key}
                 </button>
@@ -191,14 +218,35 @@ export function EmployeeClock() {
         </section>
       </div>
 
-      {isModalOpen ? (
+      {isLookupPending ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Checking employee code"
+          className="fixed inset-0 z-50 grid place-items-center bg-zinc-950/35 px-4 backdrop-blur-sm"
+        >
+          <div className="grid min-h-56 w-full max-w-lg place-items-center rounded-lg border border-white/70 bg-white/95 p-8 text-center shadow-2xl">
+            <Loader2 className="size-12 animate-spin text-emerald-700" aria-hidden="true" />
+            <div>
+              <p className="mt-5 text-3xl font-semibold text-zinc-950">
+                Checking code
+              </p>
+              <p className="mt-2 text-sm font-medium text-zinc-500">
+                One moment...
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {isModalOpen && !confirmation ? (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="clock-dialog-title"
-          className="fixed inset-0 z-50 grid place-items-center bg-zinc-950/45 px-4"
+          className="fixed inset-0 z-50 grid place-items-center bg-zinc-950/35 px-4 backdrop-blur-sm"
         >
-          <div className="w-full max-w-xl rounded-lg border border-zinc-200 bg-white p-5 shadow-2xl sm:p-6">
+          <div className="w-full max-w-xl rounded-lg border border-zinc-200 bg-white p-5 shadow-2xl transition-all duration-300 animate-in fade-in zoom-in-95 sm:p-6">
             <button
               type="button"
               onClick={clearCode}
@@ -264,6 +312,36 @@ export function EmployeeClock() {
                 Clock out
               </button>
             </div>
+          </div>
+        </div>
+      ) : null}
+
+      {confirmation ? (
+        <div
+          role="status"
+          aria-live="assertive"
+          className="fixed inset-0 z-[60] grid place-items-center bg-emerald-950/65 px-4 backdrop-blur-md"
+        >
+          <div className="w-full max-w-3xl rounded-lg border border-white/20 bg-white p-8 text-center shadow-2xl transition-all duration-500 animate-in fade-in zoom-in-95 sm:p-12">
+            <div className="mx-auto flex size-20 items-center justify-center rounded-lg bg-emerald-700 text-white shadow-lg sm:size-24">
+              {confirmation.event === "clock-in" ? (
+                <LogIn className="size-10 sm:size-12" aria-hidden="true" />
+              ) : (
+                <LogOut className="size-10 sm:size-12" aria-hidden="true" />
+              )}
+            </div>
+
+            <p className="mt-8 text-sm font-bold uppercase tracking-wide text-emerald-700">
+              {confirmation.event === "clock-in" ? "Clock in saved" : "Clock out saved"}
+            </p>
+            <h2 className="mt-3 text-5xl font-bold text-zinc-950 sm:text-7xl">
+              {confirmation.event === "clock-in" ? "Hello" : "Goodbye"}<br />
+              {confirmation.employee.name}
+            </h2>
+            <p className="mt-6 text-2xl font-semibold text-zinc-700 sm:text-3xl">
+              You clocked {confirmation.event === "clock-in" ? "in" : "out"} at{" "}
+              <span className="text-emerald-700">{confirmation.time}</span>
+            </p>
           </div>
         </div>
       ) : null}

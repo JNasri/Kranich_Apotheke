@@ -13,10 +13,12 @@ import {
 } from "lucide-react";
 import { toast } from "react-toastify";
 import {
+  deleteEmployeeClockRecord,
   getEmployeeClockRecords,
   saveEmployeeClockRecords,
   type EditableClockRecord,
 } from "@/app/(admin)/dashboard-admin/clock-record-actions";
+import { parseDateAndTimeInAppTimeZone } from "@/lib/app-time";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 type EmployeeOption = {
@@ -45,7 +47,6 @@ export function EditClockRecordsModal({
   const [initialRecords, setInitialRecords] = useState<EditableClockRecord[]>(
     []
   );
-  const [deletedRecordIds, setDeletedRecordIds] = useState<string[]>([]);
   const [pendingRemovalIndex, setPendingRemovalIndex] = useState<number | null>(
     null
   );
@@ -57,9 +58,7 @@ export function EditClockRecordsModal({
     () => getRangeInputValues(selectedRange, today),
     [selectedRange, today]
   );
-  const hasChanges =
-    serializeRecords(records) !== serializeRecords(initialRecords) ||
-    deletedRecordIds.length > 0;
+  const hasChanges = serializeRecords(records) !== serializeRecords(initialRecords);
   const validationError = getRecordsValidationError(records);
   const selectedEmployee = employees.find((employee) => employee.id === employeeId);
 
@@ -78,12 +77,10 @@ export function EditClockRecordsModal({
       if (result.status === "success") {
         setRecords(result.records);
         setInitialRecords(result.records);
-        setDeletedRecordIds([]);
         setStatus("success");
       } else {
         setRecords([]);
         setInitialRecords([]);
-        setDeletedRecordIds([]);
         setStatus("error");
       }
 
@@ -125,18 +122,54 @@ export function EditClockRecordsModal({
   }
 
   function handleRemoveRecord(index: number) {
-    setRecords((currentRecords) => {
-      const record = currentRecords[index];
+    const record = records[index];
 
-      if (record?.id) {
-        setDeletedRecordIds((currentIds) => [...currentIds, record.id as string]);
+    if (!record?.id) {
+      setRecords((currentRecords) =>
+        currentRecords.filter((_, recordIndex) => recordIndex !== index)
+      );
+      setInitialRecords((currentRecords) =>
+        currentRecords.filter((_, recordIndex) => recordIndex !== index)
+      );
+      setMessage("");
+      setStatus("idle");
+      setPendingRemovalIndex(null);
+      return;
+    }
+
+    if (!employeeId || isSaving) return;
+
+    startSaving(async () => {
+      const result = await deleteEmployeeClockRecord({
+        employeeId,
+        recordId: record.id as string,
+        from: rangeValues.from,
+        to: rangeValues.to,
+      });
+
+      if (result.status === "success") {
+        setRecords((currentRecords) =>
+          currentRecords.filter((currentRecord) => currentRecord.id !== record.id)
+        );
+        setInitialRecords((currentRecords) =>
+          currentRecords.filter((currentRecord) => currentRecord.id !== record.id)
+        );
+        setStatus("success");
+        toast.success("Clock record removed.", {
+          position: "top-center",
+          autoClose: 1800,
+        });
+      } else {
+        setStatus("error");
+        toast.error(result.message, {
+          position: "top-center",
+          autoClose: 2400,
+        });
       }
 
-      return currentRecords.filter((_, recordIndex) => recordIndex !== index);
+      setMessage(result.message);
+      setPendingRemovalIndex(null);
     });
-    setMessage("");
-    setStatus("idle");
-    setPendingRemovalIndex(null);
   }
 
   function handleSave() {
@@ -158,13 +191,11 @@ export function EditClockRecordsModal({
         from: rangeValues.from,
         to: rangeValues.to,
         records,
-        deletedRecordIds,
       });
 
       if (result.status === "success") {
         setRecords(result.records);
         setInitialRecords(result.records);
-        setDeletedRecordIds([]);
         setStatus("success");
         setOpen(false);
         toast.success("Clock records saved successfully.", {
@@ -483,7 +514,7 @@ export function EditClockRecordsModal({
                 ? formatRecordLabel(records[pendingRemovalIndex])
                 : ""
             }
-            description="Are you sure you want to remove this clock record? Existing records will be deleted from the database when you save."
+            description="Are you sure you want to remove this clock record? Existing records will be deleted from the database now."
             icon={<Trash2 className="size-5" aria-hidden="true" />}
             titleId="remove-clock-record-title"
             descriptionId="remove-clock-record-description"
@@ -504,9 +535,14 @@ export function EditClockRecordsModal({
                   handleRemoveRecord(pendingRemovalIndex);
                 }
               }}
+              disabled={isSaving}
               className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-red-700 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-red-800 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-red-700/25"
             >
-              <Trash2 className="size-4" aria-hidden="true" />
+              {isSaving ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Trash2 className="size-4" aria-hidden="true" />
+              )}
               Remove record
             </button>
           </ConfirmDialog>
@@ -548,9 +584,12 @@ function formatDisplayDate(value: string) {
 function formatTotalTime(record: EditableClockRecord) {
   if (!record.date || !record.clockInTime) return "0:00";
 
-  const clockIn = parseDateAndTimeInputValue(record.date, record.clockInTime);
+  const clockIn = parseDateAndTimeInAppTimeZone(
+    record.date,
+    record.clockInTime
+  );
   const clockOut = record.clockOutTime
-    ? parseDateAndTimeInputValue(record.date, record.clockOutTime)
+    ? parseDateAndTimeInAppTimeZone(record.date, record.clockOutTime)
     : new Date();
 
   if (!clockIn || !clockOut) return "0:00";
@@ -563,18 +602,6 @@ function formatTotalTime(record: EditableClockRecord) {
   const minutes = totalMinutes % 60;
 
   return `${hours}:${String(minutes).padStart(2, "0")}`;
-}
-
-function parseDateAndTimeInputValue(dateValue: string, timeValue: string) {
-  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(timeValue)) return null;
-
-  const [year, month, day] = dateValue.split("-").map(Number);
-  const [hours, minutes] = timeValue.split(":").map(Number);
-  const date = new Date(year, month - 1, day, hours, minutes);
-
-  if (Number.isNaN(date.getTime())) return null;
-
-  return date;
 }
 
 function normalizeTimeInput(value: string) {
@@ -620,8 +647,14 @@ function getRecordValidationError(record: EditableClockRecord) {
     return "Use HH:mm";
   }
 
-  const clockIn = parseDateAndTimeInputValue(record.date, record.clockInTime);
-  const clockOut = parseDateAndTimeInputValue(record.date, record.clockOutTime);
+  const clockIn = parseDateAndTimeInAppTimeZone(
+    record.date,
+    record.clockInTime
+  );
+  const clockOut = parseDateAndTimeInAppTimeZone(
+    record.date,
+    record.clockOutTime
+  );
 
   if (!clockIn || !clockOut) return "Invalid time";
 

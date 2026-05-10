@@ -2,6 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import {
+  formatClockTimeInAppTimeZone,
+  getDayRangeForInstantInAppTimeZone,
+} from "@/lib/app-time";
 
 export type ClockLookupState =
   | {
@@ -22,10 +26,23 @@ export type ClockLookupState =
       employee?: never;
     };
 
-export type ClockActionState = {
-  status: "idle" | "success" | "error";
-  message: string;
-};
+export type ClockActionState =
+  | {
+      status: "idle" | "error";
+      message: string;
+      employee?: never;
+      event?: never;
+      time?: never;
+    }
+  | {
+      status: "success";
+      message: string;
+      employee: {
+        name: string;
+      };
+      event: ClockEvent;
+      time: string;
+    };
 
 export type ClockEvent = "clock-in" | "clock-out";
 
@@ -100,15 +117,15 @@ export async function recordClockEvent(
   }
 
   const now = new Date();
-  const { startOfDay, endOfDay } = getDayRange(now);
+  const { startDate, endDate } = getDayRangeForInstantInAppTimeZone(now);
 
   if (event === "clock-in") {
     const todayEntry = await prisma.timeEntry.findFirst({
       where: {
         userId: employee.id,
         clockIn: {
-          gte: startOfDay,
-          lt: endOfDay,
+          gte: startDate,
+          lt: endDate,
         },
       },
       orderBy: {
@@ -138,7 +155,12 @@ export async function recordClockEvent(
 
     return {
       status: "success",
-      message: `${employee.name} clocked in at ${formatClockTime(now)}.`,
+      message: `${employee.name} clocked in at ${formatClockTimeInAppTimeZone(now)}.`,
+      employee: {
+        name: employee.name,
+      },
+      event,
+      time: formatClockTimeInAppTimeZone(now),
     };
   }
 
@@ -146,8 +168,8 @@ export async function recordClockEvent(
     where: {
       userId: employee.id,
       clockIn: {
-        gte: startOfDay,
-        lt: endOfDay,
+        gte: startDate,
+        lt: endDate,
       },
       clockOut: null,
     },
@@ -164,8 +186,8 @@ export async function recordClockEvent(
       where: {
         userId: employee.id,
         clockIn: {
-          gte: startOfDay,
-          lt: endOfDay,
+          gte: startDate,
+          lt: endDate,
         },
       },
       select: {
@@ -199,33 +221,17 @@ export async function recordClockEvent(
 
   return {
     status: "success",
-    message: `${employee.name} clocked out at ${formatClockTime(now)}.`,
+    message: `${employee.name} clocked out at ${formatClockTimeInAppTimeZone(now)}.`,
+    employee: {
+      name: employee.name,
+    },
+    event,
+    time: formatClockTimeInAppTimeZone(now),
   };
 }
 
 function revalidateClockViews() {
   revalidatePath("/");
-  revalidatePath("/");
   revalidatePath("/dashboard-admin");
   revalidatePath("/dashboard-employee");
-}
-
-function getDayRange(date: Date) {
-  const startOfDay = new Date(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate()
-  );
-  const endOfDay = new Date(startOfDay);
-  endOfDay.setDate(endOfDay.getDate() + 1);
-
-  return { startOfDay, endOfDay };
-}
-
-function formatClockTime(date: Date) {
-  return new Intl.DateTimeFormat("en", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: false,
-  }).format(date);
 }
