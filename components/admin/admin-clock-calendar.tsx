@@ -2,8 +2,10 @@
 
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import { CalendarClock, Clock3, Timer } from "lucide-react";
 import { DayPicker, type DateRange } from "react-day-picker";
+import { de, enUS } from "date-fns/locale";
 
 type ClockSummary = {
   employeeKey: string;
@@ -27,6 +29,8 @@ export function AdminClockCalendar({
   selectedTo,
 }: AdminClockCalendarProps) {
   const router = useRouter();
+  const locale = useLocale();
+  const t = useTranslations("AdminClockCalendar");
   const selectedRange = useMemo<DateRange>(
     () => ({
       from: parseDateInputValue(selectedFrom),
@@ -56,20 +60,21 @@ export function AdminClockCalendar({
       <div className="flex flex-col gap-4 p-5 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <h2 className="text-lg font-semibold tracking-tight">
-            Employee hours calendar
+            {t("title")}
           </h2>
           <p className="mt-1 text-sm text-zinc-600">
             {isSingleDay
-              ? `Work totals for ${formatDisplayDate(selectedFrom)}.`
-              : `Work totals from ${formatDisplayDate(
-                  selectedFrom
-                )} to ${formatDisplayDate(selectedTo)}.`}
+              ? t("singleDay", { date: formatDisplayDate(selectedFrom, locale) })
+              : t("range", {
+                  from: formatDisplayDate(selectedFrom, locale),
+                  to: formatDisplayDate(selectedTo, locale),
+                })}
           </p>
         </div>
         <div className="grid gap-2 text-sm text-zinc-600 sm:grid-cols-2 lg:min-w-80">
           <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2">
             <span className="block text-xs font-semibold uppercase tracking-[0.12em] text-zinc-500">
-              Employees
+              {t("employees")}
             </span>
             <span className="mt-1 block text-xl font-semibold text-zinc-950">
               {summaries.length}
@@ -77,7 +82,7 @@ export function AdminClockCalendar({
           </div>
           <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2">
             <span className="block text-xs font-semibold uppercase tracking-[0.12em] text-emerald-700">
-              Total worked
+              {t("totalWorked")}
             </span>
             <span className="mt-1 block text-xl font-semibold text-emerald-950">
               {formatDuration(totalMinutes)}
@@ -93,6 +98,7 @@ export function AdminClockCalendar({
             selected={selectedRange}
             onSelect={handleSelect}
             fixedWeeks
+            locale={locale === "de" ? de : enUS}
             className="admin-clock-calendar relative"
             classNames={{
               months: "grid gap-5",
@@ -130,10 +136,10 @@ export function AdminClockCalendar({
           <div className="flex items-center justify-between gap-3 border-b border-zinc-100 px-5 py-4">
             <div>
               <h3 className="text-base font-semibold tracking-tight">
-                Employee worked time
+                {t("workedTimeTitle")}
               </h3>
               <p className="mt-1 text-sm text-zinc-500">
-                Totals are grouped by employee for the selected day or period.
+                {t("workedTimeSubtitle")}
               </p>
             </div>
             <div className="flex size-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
@@ -146,10 +152,10 @@ export function AdminClockCalendar({
               <table className="w-full min-w-[560px] text-left">
                 <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-[0.12em] text-zinc-500">
                   <tr>
-                    <th className="px-5 py-3">Employee</th>
-                    <th className="px-5 py-3">Entries</th>
-                    <th className="px-5 py-3">Hours</th>
-                    <th className="px-5 py-3">Status</th>
+                    <th className="px-5 py-3">{t("employee")}</th>
+                    <th className="px-5 py-3">{t("entries")}</th>
+                    <th className="px-5 py-3">{t("hours")}</th>
+                    <th className="px-5 py-3">{t("status")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-100 text-sm">
@@ -170,7 +176,7 @@ export function AdminClockCalendar({
                             <p className="truncate text-xs text-zinc-500">
                               @{summary.username}
                               {summary.employeeCode
-                                ? ` · Code ${summary.employeeCode}`
+                                ? ` - ${t("code")} ${summary.employeeCode}`
                                 : ""}
                             </p>
                           </div>
@@ -193,7 +199,7 @@ export function AdminClockCalendar({
                               : "inline-flex items-center rounded-full border border-zinc-200 px-2.5 py-1 text-xs font-semibold text-zinc-700"
                           }
                         >
-                          {summary.hasOpenEntry ? "Active" : "Complete"}
+                          {summary.hasOpenEntry ? t("active") : t("complete")}
                         </span>
                       </td>
                     </tr>
@@ -207,10 +213,10 @@ export function AdminClockCalendar({
                 <Timer className="size-6" aria-hidden="true" />
               </div>
               <p className="mt-4 text-sm font-semibold text-zinc-950">
-                No Data Found
+                {t("noData")}
               </p>
               <p className="mt-1 text-sm text-zinc-500">
-                No employee hours match the selected day or period.
+                {t("noDataSubtitle")}
               </p>
             </div>
           )}
@@ -234,8 +240,8 @@ function formatDateInputValue(date: Date) {
   return `${year}-${month}-${day}`;
 }
 
-function formatDisplayDate(value: string) {
-  return new Intl.DateTimeFormat("en-US", {
+function formatDisplayDate(value: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, {
     month: "short",
     day: "numeric",
     year: "numeric",

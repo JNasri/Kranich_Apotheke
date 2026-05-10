@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { Activity, Clock3, X } from "lucide-react";
 
 type ActiveShiftRecord = {
@@ -21,6 +22,8 @@ export function ActiveShiftsCard({
   value,
   activeShiftRecords,
 }: ActiveShiftsCardProps) {
+  const locale = useLocale();
+  const t = useTranslations("ActiveShiftsCard");
   const [open, setOpen] = useState(false);
 
   return (
@@ -31,7 +34,9 @@ export function ActiveShiftsCard({
         className="rounded-lg border border-zinc-200 bg-white p-5 text-left shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-700/20"
       >
         <div className="flex items-center justify-between gap-3">
-          <p className="text-sm font-medium text-zinc-600">Today&apos;s shifts</p>
+          <p className="text-sm font-medium text-zinc-600">
+            {t("todaysShifts")}
+          </p>
           <div className="flex size-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
             <Activity className="size-5" aria-hidden="true" />
           </div>
@@ -39,7 +44,9 @@ export function ActiveShiftsCard({
         <p className="mt-4 text-3xl font-semibold tracking-tight text-zinc-950">
           {value}
         </p>
-        <p className="mt-1 text-sm text-zinc-500">Today&apos;s clock-in records</p>
+        <p className="mt-1 text-sm text-zinc-500">
+          {t("todaysClockRecords")}
+        </p>
       </button>
 
       {open ? (
@@ -56,16 +63,16 @@ export function ActiveShiftsCard({
                   id="active-shifts-title"
                   className="text-lg font-semibold tracking-tight text-zinc-950"
                 >
-                  Today&apos;s shift records
+                  {t("todaysShiftRecords")}
                 </h2>
                 <p className="mt-1 text-sm text-zinc-500">
-                  Clock-in activity recorded today.
+                  {t("clockActivityToday")}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                aria-label="Close today's shifts"
+                aria-label={t("closeTodaysShifts")}
                 className="inline-flex size-9 items-center justify-center rounded-lg border border-zinc-200 text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-950"
               >
                 <X className="size-4" aria-hidden="true" />
@@ -77,11 +84,11 @@ export function ActiveShiftsCard({
                 <table className="w-full min-w-[760px] text-left">
                   <thead className="sticky top-0 bg-zinc-50 text-xs font-semibold uppercase tracking-[0.12em] text-zinc-500">
                     <tr>
-                      <th className="px-5 py-3">Employee</th>
-                      <th className="px-5 py-3">Clock in</th>
-                      <th className="px-5 py-3">Clock out</th>
-                      <th className="px-5 py-3">Total time</th>
-                      <th className="px-5 py-3">Status</th>
+                      <th className="px-5 py-3">{t("employee")}</th>
+                      <th className="px-5 py-3">{t("clockIn")}</th>
+                      <th className="px-5 py-3">{t("clockOut")}</th>
+                      <th className="px-5 py-3">{t("totalTime")}</th>
+                      <th className="px-5 py-3">{t("status")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-100 text-sm">
@@ -94,14 +101,14 @@ export function ActiveShiftsCard({
                           <p className="text-xs text-zinc-500">
                             @{record.username}
                             {record.employeeCode
-                              ? ` · Code ${record.employeeCode}`
+                              ? ` - ${t("code")} ${record.employeeCode}`
                               : ""}
                           </p>
                         </td>
                         <td className="px-5 py-4">
                           <span className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-800">
                             <Clock3 className="size-3.5" aria-hidden="true" />
-                            {formatClockTime(record.clockIn)}
+                            {formatClockTime(record.clockIn, locale)}
                           </span>
                         </td>
                         <td className="px-5 py-4">
@@ -111,10 +118,12 @@ export function ActiveShiftsCard({
                                 className="size-3.5"
                                 aria-hidden="true"
                               />
-                              {formatClockTime(record.clockOut)}
+                              {formatClockTime(record.clockOut, locale)}
                             </span>
                           ) : (
-                            <span className="text-zinc-400">Pending</span>
+                            <span className="text-zinc-400">
+                              {t("pending")}
+                            </span>
                           )}
                         </td>
                         <td className="px-5 py-4 font-semibold text-zinc-700">
@@ -128,7 +137,7 @@ export function ActiveShiftsCard({
                                 : "inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800"
                             }
                           >
-                            {record.clockOut ? "Completed" : "Active"}
+                            {record.clockOut ? t("completed") : t("active")}
                           </span>
                         </td>
                       </tr>
@@ -139,10 +148,10 @@ export function ActiveShiftsCard({
             ) : (
               <div className="p-8 text-center">
                 <p className="text-sm font-semibold text-zinc-950">
-                  No shifts today
+                  {t("noShifts")}
                 </p>
                 <p className="mt-1 text-sm text-zinc-500">
-                  Today&apos;s clock-in records will appear here.
+                  {t("recordsAppearHere")}
                 </p>
               </div>
             )}
@@ -153,8 +162,8 @@ export function ActiveShiftsCard({
   );
 }
 
-function formatClockTime(value: string) {
-  return new Intl.DateTimeFormat("en-US", {
+function formatClockTime(value: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, {
     hour: "numeric",
     minute: "2-digit",
     hour12: false,

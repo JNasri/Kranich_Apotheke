@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getLocale, getTranslations } from "next-intl/server";
 import {
   ClipboardList,
   Pencil,
@@ -24,6 +25,8 @@ type AdminDashboardProps = {
 export default async function AdminDashboard({
   searchParams,
 }: AdminDashboardProps) {
+  const t = await getTranslations("AdminDashboard");
+  const locale = await getLocale();
   const params = await searchParams;
   const todayValue = formatDateInputValueInAppTimeZone(new Date());
   const fromValue = getDateParam(params.from) ?? todayValue;
@@ -136,10 +139,10 @@ export default async function AdminDashboard({
         <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="text-3xl font-semibold tracking-tight text-zinc-950">
-              Admin dashboard
+              {t("title")}
             </h2>
             <p className="mt-1 text-sm text-zinc-600">
-              Keep roles, staffing, and time activity in one place.
+              {t("subtitle")}
             </p>
           </div>
 
@@ -150,7 +153,7 @@ export default async function AdminDashboard({
               className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-700/25"
             >
               <Plus className="size-4" aria-hidden="true" />
-              Add user
+              {t("addUser")}
             </Link>
           </div>
         </section>
@@ -158,21 +161,24 @@ export default async function AdminDashboard({
         <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
           <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 lg:col-span-2">
             <MetricCard
-              label="Total users"
+              label={t("totalUsers")}
               value={totalUsers}
-              detail={`${employeeCount} employees, ${adminCount} admins`}
+              detail={t("totalUsersDetail", {
+                employees: employeeCount,
+                admins: adminCount,
+              })}
               icon={<Users className="size-5" aria-hidden="true" />}
             />
             <MetricCard
-              label="Employees"
+              label={t("employees")}
               value={employeeCount}
-              detail="Can access employee tools"
+              detail={t("employeesDetail")}
               icon={<ClipboardList className="size-5" aria-hidden="true" />}
             />
             <MetricCard
-              label="Admins"
+              label={t("admins")}
               value={adminCount}
-              detail="Can manage user access"
+              detail={t("adminsDetail")}
               icon={<ShieldCheck className="size-5" aria-hidden="true" />}
             />
             <ActiveShiftsCard
@@ -190,9 +196,11 @@ export default async function AdminDashboard({
           <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm lg:col-span-2">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-semibold tracking-tight">Users</h2>
+                <h2 className="text-lg font-semibold tracking-tight">
+                  {t("users")}
+                </h2>
                 <p className="mt-1 text-sm text-zinc-600">
-                  List of all users in the system.
+                  {t("usersSubtitle")}
                 </p>
               </div>
             </div>
@@ -208,7 +216,9 @@ export default async function AdminDashboard({
                       <p className="truncate text-sm font-semibold text-zinc-950">
                         {user.name}
                         <span className="ml-2 rounded-full border border-zinc-200 px-2 text-xs font-semibold text-zinc-700">
-                          {user.role === "ADMIN" ? "Admin" : "Employee"}
+                          {user.role === "ADMIN"
+                            ? t("roleAdmin")
+                            : t("roleEmployee")}
                         </span>
                       </p>
                       <p className="truncate text-sm text-zinc-500">
@@ -218,7 +228,7 @@ export default async function AdminDashboard({
 
                     <div className="flex shrink-0 items-center gap-3">
                       <span className="hidden text-xs text-zinc-500 sm:inline">
-                        {user.createdAt.toLocaleDateString("en-US", {
+                        {user.createdAt.toLocaleDateString(locale, {
                           month: "short",
                           day: "numeric",
                         })}
@@ -226,7 +236,7 @@ export default async function AdminDashboard({
                       <Link
                         href={`/dashboard-admin/users/edit/${user.id}`}
                         className="inline-flex size-8 items-center justify-center rounded-lg border border-zinc-200 text-zinc-700 transition hover:bg-zinc-50"
-                        aria-label={`Edit ${user.name}`}
+                        aria-label={t("editUser", { name: user.name })}
                       >
                         <Pencil className="size-4" aria-hidden="true" />
                       </Link>
@@ -241,7 +251,7 @@ export default async function AdminDashboard({
                 ))
               ) : (
                 <p className="py-8 text-sm text-zinc-500">
-                  No users have been added yet.
+                  {t("noUsers")}
                 </p>
               )}
             </div>

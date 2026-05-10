@@ -2,9 +2,11 @@
 
 import { useEffect, Suspense } from "react";
 import { useSearchParams, usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { toast } from "react-toastify";
 
 function SuccessToastHandler() {
+  const t = useTranslations("Toasts");
   const searchParams = useSearchParams();
   const pathname = usePathname();
 
@@ -13,7 +15,7 @@ function SuccessToastHandler() {
     const userStatus = searchParams.get("user");
 
     if (loginStatus === "success") {
-      toast.success("Successfully signed in!", {
+      toast.success(t("loginSuccess"), {
         position: "top-center",
         autoClose: 1000,
       });
@@ -26,9 +28,9 @@ function SuccessToastHandler() {
     ) {
       toast.success(
         {
-          created: "User was created successfully.",
-          updated: "User was updated successfully.",
-          deleted: "User was deleted successfully.",
+          created: t("userCreated"),
+          updated: t("userUpdated"),
+          deleted: t("userDeleted"),
         }[userStatus],
         {
           position: "top-center",
@@ -43,8 +45,8 @@ function SuccessToastHandler() {
     ) {
       toast.error(
         userStatus === "self-delete-denied"
-          ? "You cannot delete your own admin account."
-          : "Only admins can delete users.",
+          ? t("selfDeleteDenied")
+          : t("deleteDenied"),
         {
           position: "top-center",
           autoClose: 2200,
@@ -59,7 +61,7 @@ function SuccessToastHandler() {
       const newUrl = params.toString() ? `${pathname}?${params.toString()}` : pathname;
       window.history.replaceState(null, "", newUrl);
     }
-  }, [searchParams, pathname]);
+  }, [searchParams, pathname, t]);
 
   return null;
 }

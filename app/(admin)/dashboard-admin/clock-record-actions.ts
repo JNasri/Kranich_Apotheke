@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getTranslations } from "next-intl/server";
 import { auth } from "@/lib/auth";
 import {
   formatDateInputValueInAppTimeZone,
@@ -49,6 +50,7 @@ export async function getEmployeeClockRecords({
   from,
   to,
 }: DateRangeInput): Promise<ClockRecordActionResult> {
+  const t = await getTranslations("ClockRecordActions");
   const access = await assertAdminAccess();
 
   if (!access.ok) return access;
@@ -58,7 +60,7 @@ export async function getEmployeeClockRecords({
   if (!employee) {
     return {
       status: "error",
-      message: "Choose a valid employee.",
+      message: t("validEmployee"),
     };
   }
 
@@ -67,7 +69,7 @@ export async function getEmployeeClockRecords({
   if (!range) {
     return {
       status: "error",
-      message: "Choose a valid date or period.",
+      message: t("validDateRange"),
     };
   }
 
@@ -91,8 +93,8 @@ export async function getEmployeeClockRecords({
     status: "success",
     message:
       records.length > 0
-        ? "Clock records loaded."
-        : "No clock records found for this selection.",
+        ? t("recordsLoaded")
+        : t("noRecords"),
     records: records.map((record) => ({
       id: record.id,
       date: formatDateInputValueInAppTimeZone(record.clockIn),
@@ -108,6 +110,7 @@ export async function saveEmployeeClockRecords({
   to,
   records,
 }: SaveClockRecordsInput): Promise<ClockRecordActionResult> {
+  const t = await getTranslations("ClockRecordActions");
   const access = await assertAdminAccess();
 
   if (!access.ok) return access;
@@ -117,7 +120,7 @@ export async function saveEmployeeClockRecords({
   if (!employee) {
     return {
       status: "error",
-      message: "Choose a valid employee.",
+      message: t("validEmployee"),
     };
   }
 
@@ -126,14 +129,14 @@ export async function saveEmployeeClockRecords({
   if (!range) {
     return {
       status: "error",
-      message: "Choose a valid date or period.",
+      message: t("validDateRange"),
     };
   }
 
   if (records.length === 0) {
     return {
       status: "error",
-      message: "Add or edit at least one clock record before saving.",
+      message: t("addOneRecord"),
     };
   }
 
@@ -141,14 +144,14 @@ export async function saveEmployeeClockRecords({
     if (!isDateInputValue(record.date)) {
       return {
         status: "error",
-        message: "Every row needs a valid date.",
+        message: t("rowDate"),
       };
     }
 
     if (!record.clockInTime) {
       return {
         status: "error",
-        message: "Every row needs a clock-in time.",
+        message: t("rowClockIn"),
       };
     }
 
@@ -163,21 +166,21 @@ export async function saveEmployeeClockRecords({
     if (!clockIn || (record.clockOutTime && !clockOut)) {
       return {
         status: "error",
-        message: "Use valid clock-in and clock-out times.",
+        message: t("validTimes"),
       };
     }
 
     if (clockOut && clockOut <= clockIn) {
       return {
         status: "error",
-        message: "Clock-out time must be after clock-in time.",
+        message: t("clockOutAfterClockIn"),
       };
     }
 
     if (clockIn < range.startDate || clockIn >= range.endDate) {
       return {
         status: "error",
-        message: "Clock-in times must stay inside the selected date period.",
+        message: t("insideSelectedPeriod"),
       };
     }
   }
@@ -193,7 +196,7 @@ export async function saveEmployeeClockRecords({
         : null;
 
       if (!clockIn) {
-        throw new Error("Invalid clock-in time.");
+        throw new Error(t("invalidClockIn"));
       }
 
       if (record.id) {
@@ -232,6 +235,7 @@ export async function deleteEmployeeClockRecord({
   from,
   to,
 }: DeleteClockRecordInput): Promise<ClockRecordActionResult> {
+  const t = await getTranslations("ClockRecordActions");
   const access = await assertAdminAccess();
 
   if (!access.ok) return access;
@@ -241,7 +245,7 @@ export async function deleteEmployeeClockRecord({
   if (!employee || !recordId) {
     return {
       status: "error",
-      message: "Choose a valid clock record.",
+      message: t("validClockRecord"),
     };
   }
 
@@ -250,7 +254,7 @@ export async function deleteEmployeeClockRecord({
   if (!range) {
     return {
       status: "error",
-      message: "Choose a valid date or period.",
+      message: t("validDateRange"),
     };
   }
 
@@ -268,7 +272,7 @@ export async function deleteEmployeeClockRecord({
   if (result.count === 0) {
     return {
       status: "error",
-      message: "That clock record could not be found.",
+      message: t("notFound"),
     };
   }
 
@@ -279,13 +283,14 @@ export async function deleteEmployeeClockRecord({
 }
 
 async function assertAdminAccess() {
+  const t = await getTranslations("ClockRecordActions");
   const session = await auth();
 
   if (!session?.user || (session.user as { role?: string }).role !== "ADMIN") {
     return {
       ok: false as const,
       status: "error" as const,
-      message: "Only admins can edit clock records.",
+      message: t("adminOnly"),
     };
   }
 

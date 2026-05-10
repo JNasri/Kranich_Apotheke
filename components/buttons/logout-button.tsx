@@ -9,7 +9,7 @@ type LogoutButtonProps = {
 
 export function LogoutButton({
   className,
-  label = "Sign out",
+  label = "Abmelden",
 }: LogoutButtonProps) {
   return (
     <form

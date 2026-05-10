@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { DayPicker, type DateRange } from "react-day-picker";
+import { de, enUS } from "date-fns/locale";
 import {
   Clock3,
   Loader2,
@@ -37,6 +39,8 @@ export function EditClockRecordsModal({
   employees,
   today,
 }: EditClockRecordsModalProps) {
+  const locale = useLocale();
+  const t = useTranslations("EditClockRecordsModal");
   const [open, setOpen] = useState(false);
   const [employeeId, setEmployeeId] = useState("");
   const [selectedRange, setSelectedRange] = useState<DateRange>({
@@ -59,7 +63,7 @@ export function EditClockRecordsModal({
     [selectedRange, today]
   );
   const hasChanges = serializeRecords(records) !== serializeRecords(initialRecords);
-  const validationError = getRecordsValidationError(records);
+  const validationError = getRecordsValidationError(records, t);
   const selectedEmployee = employees.find((employee) => employee.id === employeeId);
 
   useEffect(() => {
@@ -155,7 +159,7 @@ export function EditClockRecordsModal({
           currentRecords.filter((currentRecord) => currentRecord.id !== record.id)
         );
         setStatus("success");
-        toast.success("Clock record removed.", {
+        toast.success(t("recordRemovedToast"), {
           position: "top-center",
           autoClose: 1800,
         });
@@ -198,7 +202,7 @@ export function EditClockRecordsModal({
         setInitialRecords(result.records);
         setStatus("success");
         setOpen(false);
-        toast.success("Clock records saved successfully.", {
+        toast.success(t("recordsSavedToast"), {
           position: "top-center",
           autoClose: 1800,
         });
@@ -222,7 +226,7 @@ export function EditClockRecordsModal({
         className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-4 text-sm font-semibold text-zinc-700 shadow-sm transition hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-zinc-950/10"
       >
         <Settings className="size-4" aria-hidden="true" />
-        Edit record
+        {t("editRecord")}
       </button>
 
       {open ? (
@@ -239,16 +243,16 @@ export function EditClockRecordsModal({
                   id="edit-clock-records-title"
                   className="text-lg font-semibold tracking-tight text-zinc-950"
                 >
-                  Edit clock records
+                  {t("title")}
                 </h2>
                 <p className="mt-1 text-sm text-zinc-500">
-                  Correct forgotten, wrong, or missing clock entries.
+                  {t("subtitle")}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                aria-label="Close edit clock records"
+                aria-label={t("close")}
                 className="inline-flex size-9 items-center justify-center rounded-lg border border-zinc-200 text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-950"
               >
                 <X className="size-4" aria-hidden="true" />
@@ -258,19 +262,19 @@ export function EditClockRecordsModal({
             <div className="grid max-h-[calc(90vh-82px)] gap-5 overflow-auto p-5 xl:grid-cols-[360px_minmax(0,1fr)]">
               <div className="grid content-start gap-4">
                 <label className="grid gap-2 text-sm font-semibold text-zinc-800">
-                  Employee
+                  {t("employee")}
                   <select
                     value={employeeId}
                     onChange={(event) => setEmployeeId(event.target.value)}
                     className="h-11 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-950 outline-none transition focus:border-emerald-600 focus:ring-3 focus:ring-emerald-700/15
                     cursor-pointer"
                   >
-                    <option value="">Choose employee</option>
+                    <option value="">{t("chooseEmployee")}</option>
                     {employees.map((employee) => (
                       <option key={employee.id} value={employee.id}>
                         {employee.name} (@{employee.username}
                         {employee.employeeCode
-                          ? `, code ${employee.employeeCode}`
+                          ? `, ${t("code")} ${employee.employeeCode}`
                           : ""}
                         )
                       </option>
@@ -286,6 +290,7 @@ export function EditClockRecordsModal({
                       setSelectedRange(range ?? { from: parseDateInputValue(today) });
                     }}
                     fixedWeeks
+                    locale={locale === "de" ? de : enUS}
                     className="relative"
                     classNames={{
                       months: "grid gap-5",
@@ -322,14 +327,16 @@ export function EditClockRecordsModal({
 
                 <div className="rounded-lg border border-zinc-200 bg-white p-3 text-sm text-zinc-600">
                   <span className="block text-xs font-semibold uppercase tracking-[0.12em] text-zinc-500">
-                    Selection
+                    {t("selection")}
                   </span>
                   <span className="mt-1 block font-semibold text-zinc-950">
-                    {selectedEmployee?.name ?? "No employee selected"}
+                    {selectedEmployee?.name ?? t("noEmployeeSelected")}
                   </span>
                   <span className="mt-1 block">
-                    {formatDisplayDate(rangeValues.from)} to{" "}
-                    {formatDisplayDate(rangeValues.to)}
+                    {t("dateRange", {
+                      from: formatDisplayDate(rangeValues.from, locale),
+                      to: formatDisplayDate(rangeValues.to, locale),
+                    })}
                   </span>
                 </div>
               </div>
@@ -338,10 +345,10 @@ export function EditClockRecordsModal({
                 <div className="flex flex-col gap-3 border-b border-zinc-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <h3 className="text-base font-semibold tracking-tight">
-                      Clock entries
+                      {t("clockEntries")}
                     </h3>
                     <p className="mt-1 text-sm text-zinc-500">
-                      Add or correct clock-in and clock-out times.
+                      {t("clockEntriesSubtitle")}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -352,7 +359,7 @@ export function EditClockRecordsModal({
                       className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 text-sm font-semibold text-zinc-700 shadow-sm transition hover:bg-zinc-50 disabled:pointer-events-none disabled:opacity-50"
                     >
                       <Plus className="size-4" aria-hidden="true" />
-                      Add clock
+                      {t("addClock")}
                     </button>
                     <button
                       type="button"
@@ -370,7 +377,7 @@ export function EditClockRecordsModal({
                       ) : (
                         <Save className="size-4" aria-hidden="true" />
                       )}
-                      Save
+                      {t("save")}
                     </button>
                   </div>
                 </div>
@@ -403,11 +410,11 @@ export function EditClockRecordsModal({
                   <table className="w-full min-w-[720px] text-left">
                     <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-[0.12em] text-zinc-500">
                       <tr>
-                        <th className="px-5 py-3">Date</th>
-                        <th className="px-5 py-3">Clock in time</th>
-                        <th className="px-5 py-3">Clock out time</th>
-                        <th className="px-5 py-3">Total time</th>
-                        <th className="px-5 py-3">Remove</th>
+                        <th className="px-5 py-3">{t("date")}</th>
+                        <th className="px-5 py-3">{t("clockInTime")}</th>
+                        <th className="px-5 py-3">{t("clockOutTime")}</th>
+                        <th className="px-5 py-3">{t("totalTime")}</th>
+                        <th className="px-5 py-3">{t("remove")}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-100 text-sm">
@@ -477,7 +484,7 @@ export function EditClockRecordsModal({
                               <button
                                 type="button"
                                 onClick={() => setPendingRemovalIndex(index)}
-                                aria-label="Remove clock record"
+                                aria-label={t("removeClockRecord")}
                                 className="inline-flex size-9 items-center justify-center rounded-lg border border-red-200 text-red-700 transition hover:bg-red-50"
                               >
                                 <Trash2 className="size-4" aria-hidden="true" />
@@ -492,10 +499,10 @@ export function EditClockRecordsModal({
                             className="px-5 py-10 text-center text-sm text-zinc-500"
                           >
                             {isLoading
-                              ? "Loading records..."
+                              ? t("loadingRecords")
                               : employeeId
-                                ? "No records found. Use Add clock to create one."
-                                : "Choose an employee to load records."}
+                                ? t("noRecords")
+                                : t("chooseEmployeeToLoad")}
                           </td>
                         </tr>
                       )}
@@ -508,17 +515,17 @@ export function EditClockRecordsModal({
 
           <ConfirmDialog
             open={pendingRemovalIndex !== null}
-            title="Remove clock record?"
+            title={t("removeTitle")}
             eyebrow={
               pendingRemovalIndex !== null
-                ? formatRecordLabel(records[pendingRemovalIndex])
+                ? formatRecordLabel(records[pendingRemovalIndex], t)
                 : ""
             }
-            description="Are you sure you want to remove this clock record? Existing records will be deleted from the database now."
+            description={t("removeDescription")}
             icon={<Trash2 className="size-5" aria-hidden="true" />}
             titleId="remove-clock-record-title"
             descriptionId="remove-clock-record-description"
-            closeLabel="Close remove clock record confirmation"
+            closeLabel={t("closeRemoveConfirmation")}
             onClose={() => setPendingRemovalIndex(null)}
           >
             <button
@@ -526,7 +533,7 @@ export function EditClockRecordsModal({
               onClick={() => setPendingRemovalIndex(null)}
               className="inline-flex h-10 items-center justify-center rounded-lg border border-zinc-200 px-4 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-zinc-700/15"
             >
-              Cancel
+              {t("cancel")}
             </button>
             <button
               type="button"
@@ -543,7 +550,7 @@ export function EditClockRecordsModal({
               ) : (
                 <Trash2 className="size-4" aria-hidden="true" />
               )}
-              Remove record
+              {t("removeRecord")}
             </button>
           </ConfirmDialog>
         </div>
@@ -573,8 +580,8 @@ function formatDateInputValue(date: Date) {
   return `${year}-${month}-${day}`;
 }
 
-function formatDisplayDate(value: string) {
-  return new Intl.DateTimeFormat("en-US", {
+function formatDisplayDate(value: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, {
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -623,9 +630,12 @@ function serializeRecords(records: EditableClockRecord[]) {
   );
 }
 
-function getRecordsValidationError(records: EditableClockRecord[]) {
+function getRecordsValidationError(
+  records: EditableClockRecord[],
+  t: ReturnType<typeof useTranslations>
+) {
   for (const record of records) {
-    const error = getRecordValidationError(record);
+    const error = getRecordValidationError(record, t);
 
     if (error) return error;
   }
@@ -633,18 +643,21 @@ function getRecordsValidationError(records: EditableClockRecord[]) {
   return "";
 }
 
-function getRecordValidationError(record: EditableClockRecord) {
-  if (!record.date) return "Date required";
-  if (!record.clockInTime) return "Clock-in required";
+function getRecordValidationError(
+  record: EditableClockRecord,
+  t: ReturnType<typeof useTranslations>
+) {
+  if (!record.date) return t("dateRequired");
+  if (!record.clockInTime) return t("clockInRequired");
 
   if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(record.clockInTime)) {
-    return "Use HH:mm";
+    return t("useHHmm");
   }
 
   if (!record.clockOutTime) return "";
 
   if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(record.clockOutTime)) {
-    return "Use HH:mm";
+    return t("useHHmm");
   }
 
   const clockIn = parseDateAndTimeInAppTimeZone(
@@ -656,17 +669,22 @@ function getRecordValidationError(record: EditableClockRecord) {
     record.clockOutTime
   );
 
-  if (!clockIn || !clockOut) return "Invalid time";
+  if (!clockIn || !clockOut) return t("invalidTime");
 
-  if (clockOut <= clockIn) return "Out must be after in";
+  if (clockOut <= clockIn) return t("outAfterIn");
 
   return "";
 }
 
-function formatRecordLabel(record: EditableClockRecord | undefined) {
+function formatRecordLabel(
+  record: EditableClockRecord | undefined,
+  t: ReturnType<typeof useTranslations>
+) {
   if (!record) return "";
 
-  return `${record.date || "No date"} · ${
-    record.clockInTime || "--:--"
-  } to ${record.clockOutTime || "pending"}`;
+  return t("recordLabel", {
+    date: record.date || t("noDate"),
+    clockIn: record.clockInTime || "--:--",
+    clockOut: record.clockOutTime || t("pending"),
+  });
 }

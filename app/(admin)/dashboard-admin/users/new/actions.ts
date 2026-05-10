@@ -3,6 +3,7 @@
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
@@ -17,12 +18,13 @@ export async function createUser(
   _previousState: CreateUserState,
   formData: FormData
 ): Promise<CreateUserState> {
+  const t = await getTranslations("UserActions");
   const session = await auth();
 
   if (!session?.user || (session.user as { role?: string }).role !== "ADMIN") {
     return {
       status: "error",
-      message: "Only admins can create users.",
+      message: t("adminCreateOnly"),
     };
   }
 
@@ -35,35 +37,35 @@ export async function createUser(
   if (name.length < 2) {
     return {
       status: "error",
-      message: "Enter a display name with at least 2 characters.",
+      message: t("displayNameMin"),
     };
   }
 
   if (username.length < 3) {
     return {
       status: "error",
-      message: "Choose a username with at least 3 characters.",
+      message: t("usernameMin"),
     };
   }
 
   if (password.length < 8) {
     return {
       status: "error",
-      message: "Use an initial password with at least 8 characters.",
+      message: t("initialPasswordMin"),
     };
   }
 
   if (!validRoles.has(role)) {
     return {
       status: "error",
-      message: "Choose either Employee or Admin for the role.",
+      message: t("chooseRole"),
     };
   }
 
   if (role === "EMPLOYEE" && !/^\d{3}$/.test(employeeCode)) {
     return {
       status: "error",
-      message: "Employee clock codes must be exactly 3 digits.",
+      message: t("clockCodeDigits"),
     };
   }
 
@@ -80,7 +82,7 @@ export async function createUser(
   if (existingUser) {
     return {
       status: "error",
-      message: "That username is already in use.",
+      message: t("usernameUsed"),
     };
   }
 
@@ -93,7 +95,7 @@ export async function createUser(
     if (existingCode) {
       return {
         status: "error",
-        message: "That employee clock code is already in use.",
+        message: t("clockCodeUsed"),
       };
     }
   }

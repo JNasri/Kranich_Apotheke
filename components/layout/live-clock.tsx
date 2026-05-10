@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 
 type LiveClockProps = {
@@ -8,10 +9,12 @@ type LiveClockProps = {
 };
 
 export function LiveClock({ className }: LiveClockProps) {
+  const locale = useLocale();
+  const t = useTranslations("LiveClock");
   const [displayTime, setDisplayTime] = useState("");
 
   useEffect(() => {
-    const formatter = new Intl.DateTimeFormat("en", {
+    const formatter = new Intl.DateTimeFormat(locale, {
       weekday: "short",
       hour: "numeric",
       minute: "2-digit",
@@ -25,7 +28,7 @@ export function LiveClock({ className }: LiveClockProps) {
     const intervalId = window.setInterval(updateDisplayTime, 30_000);
 
     return () => window.clearInterval(intervalId);
-  }, []);
+  }, [locale]);
 
   return (
     <div
@@ -34,7 +37,7 @@ export function LiveClock({ className }: LiveClockProps) {
         className
       )}
     >
-      {displayTime || "Clock ready"}
+      {displayTime || t("ready")}
     </div>
   );
 }

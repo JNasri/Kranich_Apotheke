@@ -6,6 +6,7 @@ import {
   TimerReset,
 } from "lucide-react";
 import Link from "next/link";
+import { getLocale, getTranslations } from "next-intl/server";
 import {
   APP_TIME_ZONE,
   formatClockTimeInAppTimeZone,
@@ -14,6 +15,8 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export default async function EmployeeDashboard() {
+  const t = await getTranslations("EmployeeDashboard");
+  const locale = await getLocale();
   const session = await auth();
   const userId = (session?.user as { id?: string } | undefined)?.id;
   const [openShift, recentEntries] = userId
@@ -30,7 +33,7 @@ export default async function EmployeeDashboard() {
       ])
     : [null, []];
 
-  const displayName = session?.user?.name ?? "there";
+  const displayName = session?.user?.name ?? t("there");
   const initials = displayName
     .split(" ")
     .map((part) => part.charAt(0))
@@ -46,10 +49,10 @@ export default async function EmployeeDashboard() {
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
         <section>
           <h2 className="text-3xl font-semibold tracking-tight">
-            Employee dashboard
+            {t("title")}
           </h2>
           <p className="mt-1 text-sm text-zinc-600">
-            Review your shift status and recent time activity.
+            {t("subtitle")}
           </p>
         </section>
 
@@ -61,9 +64,9 @@ export default async function EmployeeDashboard() {
               </div>
               <div className="min-w-0">
                 <h2 className="truncate text-xl font-semibold tracking-tight">
-                  Hello, {displayName}
+                  {t("hello", { name: displayName })}
                 </h2>
-                <p className="text-sm text-zinc-600">Employee account</p>
+                <p className="text-sm text-zinc-600">{t("account")}</p>
               </div>
             </div>
 
@@ -74,12 +77,12 @@ export default async function EmployeeDashboard() {
                 ) : (
                   <CheckCircle2 className="size-4" aria-hidden="true" />
                 )}
-                {openShift ? "Currently clocked in" : "Ready for your shift"}
+                {openShift ? t("currentlyClockedIn") : t("readyForShift")}
               </div>
               <p className="mt-2 text-sm text-emerald-800">
                 {openShiftStartTime
-                  ? `Started at ${openShiftStartTime}`
-                  : "No open time entry is active right now."}
+                  ? t("startedAt", { time: openShiftStartTime })
+                  : t("noOpenEntry")}
               </p>
             </div>
 
@@ -89,11 +92,11 @@ export default async function EmployeeDashboard() {
                 className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 active:translate-y-px"
               >
                 <Clock3 className="size-4" aria-hidden="true" />
-                Open clock
+                {t("openClock")}
               </Link>
               <button className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-4 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50">
                 <TimerReset className="size-4" aria-hidden="true" />
-                Request correction
+                {t("requestCorrection")}
               </button>
             </div>
           </section>
@@ -102,10 +105,10 @@ export default async function EmployeeDashboard() {
             <div className="flex items-center justify-between gap-4">
               <div>
                 <h2 className="text-lg font-semibold tracking-tight">
-                  Recent time entries
+                  {t("recentEntries")}
                 </h2>
                 <p className="mt-1 text-sm text-zinc-600">
-                  Your latest clock activity will appear here.
+                  {t("recentEntriesSubtitle")}
                 </p>
               </div>
               <div className="flex size-10 items-center justify-center rounded-lg bg-amber-50 text-amber-700">
@@ -127,7 +130,7 @@ export default async function EmployeeDashboard() {
                       <div>
                         <p className="text-sm font-semibold text-zinc-950">
                           {(entry.clockIn ?? entry.createdAt).toLocaleDateString(
-                            "en-US",
+                            locale,
                             {
                               timeZone: APP_TIME_ZONE,
                               weekday: "short",
@@ -137,26 +140,28 @@ export default async function EmployeeDashboard() {
                           )}
                         </p>
                         <p className="mt-1 text-sm text-zinc-500">
-                          {entry.clockIn ? formatTime(entry.clockIn) : "No clock in"}{" "}
+                          {entry.clockIn
+                            ? formatTime(entry.clockIn)
+                            : t("noClockIn")}{" "}
                           -{" "}
                           {entry.clockOut
                             ? formatTime(entry.clockOut)
-                            : "In progress"}
+                            : t("inProgress")}
                         </p>
                       </div>
                     </div>
                     <span className="self-center rounded-full border border-zinc-200 px-2.5 py-1 text-xs font-semibold text-zinc-700">
-                      {entry.clockOut ? "Complete" : "Open"}
+                      {entry.clockOut ? t("complete") : t("open")}
                     </span>
                   </div>
                 ))
               ) : (
                 <div className="py-12 text-center">
                   <p className="text-sm font-semibold text-zinc-950">
-                    No time entries yet
+                    {t("noEntries")}
                   </p>
                   <p className="mt-1 text-sm text-zinc-500">
-                    Your clock activity will show up after your first shift.
+                    {t("noEntriesSubtitle")}
                   </p>
                 </div>
               )}

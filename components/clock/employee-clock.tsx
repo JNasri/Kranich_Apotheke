@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { ArrowLeft, Check, Delete, Loader2, LogIn, LogOut } from "lucide-react";
 import {
   findEmployeeByCode,
@@ -35,6 +36,7 @@ const initialClockAction: ClockActionState = {
 };
 
 export function EmployeeClock() {
+  const t = useTranslations("EmployeeClock");
   const [code, setCode] = useState("");
   const [selectedCode, setSelectedCode] = useState("");
   const [lookup, setLookup] = useState<ClockLookupState>(initialLookup);
@@ -130,10 +132,10 @@ export function EmployeeClock() {
         <section className="grid flex-1 items-center gap-5 py-4 lg:grid-cols-[0.95fr_1.05fr]">
           <div className="max-w-md">
             <p className="text-sm font-semibold uppercase text-zinc-500">
-              Enter code
+              {t("enterCode")}
             </p>
             <div
-              aria-label="Employee code"
+              aria-label={t("employeeCode")}
               className="mt-4 grid h-16 grid-cols-3 gap-2 sm:h-[4.5rem] sm:gap-3"
             >
               {maskedCode.split("").map((digit, index) => (
@@ -150,7 +152,7 @@ export function EmployeeClock() {
               {isLookupPending ? (
                 <p className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  Checking code...
+                  {t("checkingCode")}
                 </p>
               ) : lookup.status === "error" ? (
                 <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
@@ -168,7 +170,7 @@ export function EmployeeClock() {
                 </p>
               ) : (
                 <p className="text-sm text-zinc-500">
-                  Use your 3-digit employee code to start.
+                  {t("startHint")}
                 </p>
               )}
             </div>
@@ -184,7 +186,7 @@ export function EmployeeClock() {
                     onClick={clearCode}
                     className="flex aspect-square items-center justify-center rounded-lg border border-zinc-300 bg-white text-xs font-bold uppercase text-zinc-600 shadow-sm transition hover:border-emerald-700 hover:bg-emerald-50 active:scale-[0.98] active:border-emerald-700 active:bg-emerald-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-700/25 sm:text-sm"
                   >
-                    Clear
+                    {t("clear")}
                   </button>
                 );
               }
@@ -195,7 +197,7 @@ export function EmployeeClock() {
                     key={key}
                     type="button"
                     onClick={removeLastDigit}
-                    aria-label="Delete last digit"
+                    aria-label={t("deleteLastDigit")}
                     className="flex aspect-square items-center justify-center rounded-lg border border-zinc-300 bg-white text-zinc-700 shadow-sm transition hover:border-emerald-700 hover:bg-emerald-50 active:scale-[0.98] active:border-emerald-700 active:bg-emerald-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-700/25"
                   >
                     <Delete className="size-6" aria-hidden="true" />
@@ -222,17 +224,17 @@ export function EmployeeClock() {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Checking employee code"
+          aria-label={t("checkingEmployeeCode")}
           className="fixed inset-0 z-50 grid place-items-center bg-zinc-950/35 px-4 backdrop-blur-sm"
         >
           <div className="grid min-h-56 w-full max-w-lg place-items-center rounded-lg border border-white/70 bg-white/95 p-8 text-center shadow-2xl">
             <Loader2 className="size-12 animate-spin text-emerald-700" aria-hidden="true" />
             <div>
               <p className="mt-5 text-3xl font-semibold text-zinc-950">
-                Checking code
+                {t("checkingTitle")}
               </p>
               <p className="mt-2 text-sm font-medium text-zinc-500">
-                One moment...
+                {t("oneMoment")}
               </p>
             </div>
           </div>
@@ -253,7 +255,7 @@ export function EmployeeClock() {
               className="inline-flex items-center gap-2 text-sm font-semibold text-zinc-500 transition hover:text-zinc-950"
             >
               <ArrowLeft className="size-4" aria-hidden="true" />
-              Back
+              {t("back")}
             </button>
 
             <div className="mt-5 text-center">
@@ -264,10 +266,10 @@ export function EmployeeClock() {
                 id="clock-dialog-title"
                 className="mt-4 text-3xl font-semibold"
               >
-                Hello {lookup.employee.name}
+                {t("helloName", { name: lookup.employee.name })}
               </h2>
               <p className="mt-2 text-sm text-zinc-500">
-                What would you like to do?
+                {t("chooseAction")}
               </p>
             </div>
 
@@ -296,7 +298,7 @@ export function EmployeeClock() {
                 ) : (
                   <LogIn className="size-8" aria-hidden="true" />
                 )}
-                Clock in
+                {t("clockIn")}
               </button>
               <button
                 type="button"
@@ -309,7 +311,7 @@ export function EmployeeClock() {
                 ) : (
                   <LogOut className="size-8" aria-hidden="true" />
                 )}
-                Clock out
+                {t("clockOut")}
               </button>
             </div>
           </div>
@@ -332,14 +334,19 @@ export function EmployeeClock() {
             </div>
 
             <p className="mt-8 text-sm font-bold uppercase tracking-wide text-emerald-700">
-              {confirmation.event === "clock-in" ? "Clock in saved" : "Clock out saved"}
+              {confirmation.event === "clock-in"
+                ? t("clockInSaved")
+                : t("clockOutSaved")}
             </p>
             <h2 className="mt-3 text-5xl font-bold text-zinc-950 sm:text-7xl">
-              {confirmation.event === "clock-in" ? "Hello" : "Goodbye"}<br />
+              {confirmation.event === "clock-in" ? t("hello") : t("goodbye")}
+              <br />
               {confirmation.employee.name}
             </h2>
             <p className="mt-6 text-2xl font-semibold text-zinc-700 sm:text-3xl">
-              You clocked {confirmation.event === "clock-in" ? "in" : "out"} at{" "}
+              {confirmation.event === "clock-in"
+                ? t("clockedInAt")
+                : t("clockedOutAt")}{" "}
               <span className="text-emerald-700">{confirmation.time}</span>
             </p>
           </div>

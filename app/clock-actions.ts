@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import {
   formatClockTimeInAppTimeZone,
@@ -49,10 +50,12 @@ export type ClockEvent = "clock-in" | "clock-out";
 export async function findEmployeeByCode(
   code: string
 ): Promise<ClockLookupState> {
+  const t = await getTranslations("ClockActions");
+
   if (!/^\d{3}$/.test(code)) {
     return {
       status: "error",
-      message: "Enter a 3-digit employee code.",
+      message: t("enterCode"),
     };
   }
 
@@ -69,13 +72,13 @@ export async function findEmployeeByCode(
   if (!employee) {
     return {
       status: "error",
-      message: "No employee matched that code.",
+      message: t("noMatch"),
     };
   }
 
   return {
     status: "success",
-    message: "Employee found.",
+    message: t("found"),
     employee,
   };
 }
@@ -84,17 +87,19 @@ export async function recordClockEvent(
   code: string,
   event: ClockEvent
 ): Promise<ClockActionState> {
+  const t = await getTranslations("ClockActions");
+
   if (!/^\d{3}$/.test(code)) {
     return {
       status: "error",
-      message: "Enter a 3-digit employee code.",
+      message: t("enterCode"),
     };
   }
 
   if (event !== "clock-in" && event !== "clock-out") {
     return {
       status: "error",
-      message: "Choose clock in or clock out.",
+      message: t("chooseEvent"),
     };
   }
 
@@ -112,7 +117,7 @@ export async function recordClockEvent(
   if (!employee) {
     return {
       status: "error",
-      message: "No employee matched that code.",
+      message: t("noMatch"),
     };
   }
 
@@ -140,7 +145,7 @@ export async function recordClockEvent(
     if (todayEntry) {
       return {
         status: "error",
-        message: `${employee.name} has already clocked in today.`,
+        message: t("alreadyClockedIn", { name: employee.name }),
       };
     }
 
@@ -155,7 +160,10 @@ export async function recordClockEvent(
 
     return {
       status: "success",
-      message: `${employee.name} clocked in at ${formatClockTimeInAppTimeZone(now)}.`,
+      message: t("clockedIn", {
+        name: employee.name,
+        time: formatClockTimeInAppTimeZone(now),
+      }),
       employee: {
         name: employee.name,
       },
@@ -198,13 +206,13 @@ export async function recordClockEvent(
     if (todayEntry?.clockOut) {
       return {
         status: "error",
-        message: `${employee.name} has already clocked out today.`,
+        message: t("alreadyClockedOut", { name: employee.name }),
       };
     }
 
     return {
       status: "error",
-      message: `${employee.name} has not clocked in today.`,
+      message: t("notClockedIn", { name: employee.name }),
     };
   }
 
@@ -221,7 +229,10 @@ export async function recordClockEvent(
 
   return {
     status: "success",
-    message: `${employee.name} clocked out at ${formatClockTimeInAppTimeZone(now)}.`,
+    message: t("clockedOut", {
+      name: employee.name,
+      time: formatClockTimeInAppTimeZone(now),
+    }),
     employee: {
       name: employee.name,
     },

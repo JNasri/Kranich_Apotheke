@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { signIn } from "next-auth/react";
 import { toast } from "react-toastify";
 
 export default function LoginPage() {
+  const t = useTranslations("LoginPage");
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -17,7 +19,7 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      toast.loading("Verifying your credentials...", {
+      toast.loading(t("verifying"), {
         toastId: "login",
         position: "top-center",
       });
@@ -31,7 +33,7 @@ export default function LoginPage() {
 
       if (!result?.ok || result.error) {
         toast.update("login", {
-          render: "Login failed. Please check your username and password.",
+          render: t("failed"),
           type: "error",
           isLoading: false,
           autoClose: 2000,
@@ -47,7 +49,7 @@ export default function LoginPage() {
     } catch (error) {
       console.error("Login error captured:", error);
       toast.update("login", {
-        render: "Login failed. Please check your username and password.",
+        render: t("failed"),
         type: "error",
         isLoading: false,
         autoClose: 2000,
@@ -65,30 +67,30 @@ export default function LoginPage() {
           href="/"
           className="mb-3 inline-block text-sm font-semibold text-emerald-800 transition-colors hover:text-emerald-950"
         >
-          &larr; back to clock
+          {t("backToClock")}
         </Link>
 
         <div className="rounded-xl border border-zinc-300 bg-white p-6 shadow-sm sm:p-7">
           <div className="mb-6 text-center">
             <h2 className="text-2xl font-bold text-zinc-900">
-              Pharmacy Tracker
+              {t("title")}
             </h2>
             <p className="mt-1 text-sm text-zinc-500">
-              Sign in to your account
+              {t("subtitle")}
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="mb-1.5 ml-0.5 block text-xs font-medium uppercase text-zinc-500">
-                Username
+                {t("username")}
               </label>
               <input
                 type="text"
                 required
                 disabled={loading}
                 className="block w-full rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-zinc-900 placeholder-zinc-400 outline-none transition-colors focus:border-emerald-700 focus:ring-3 focus:ring-emerald-700/15 disabled:opacity-50"
-                placeholder="Username"
+                placeholder={t("username")}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
               />
@@ -96,14 +98,14 @@ export default function LoginPage() {
 
             <div>
               <label className="mb-1.5 ml-0.5 block text-xs font-medium uppercase text-zinc-500">
-                Password
+                {t("password")}
               </label>
               <input
                 type="password"
                 required
                 disabled={loading}
                 className="block w-full rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-zinc-900 placeholder-zinc-400 outline-none transition-colors focus:border-emerald-700 focus:ring-3 focus:ring-emerald-700/15 disabled:opacity-50"
-                placeholder="Password"
+                placeholder={t("password")}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -114,7 +116,7 @@ export default function LoginPage() {
               disabled={loading}
               className="w-full rounded-lg bg-emerald-700 py-2.5 font-semibold text-white transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-700/25 disabled:opacity-50"
             >
-              {loading ? "Authenticating..." : "Sign In"}
+              {loading ? t("authenticating") : t("signIn")}
             </button>
           </form>
         </div>

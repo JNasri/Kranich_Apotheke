@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
+import { useTranslations } from "next-intl";
 import { Loader2, Save } from "lucide-react";
 import {
   createUser,
@@ -13,6 +14,7 @@ const initialState: CreateUserState = {
 };
 
 export function CreateUserForm() {
+  const t = useTranslations("UserForm");
   const [state, formAction, pending] = useActionState(createUser, initialState);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -26,7 +28,7 @@ export function CreateUserForm() {
     <form ref={formRef} action={formAction} className="grid gap-5">
       <div className="grid gap-2">
         <label htmlFor="name" className="text-sm font-semibold text-zinc-800">
-          Display name
+          {t("displayName")}
         </label>
         <input
           id="name"
@@ -35,7 +37,7 @@ export function CreateUserForm() {
           minLength={2}
           autoComplete="name"
           className="h-11 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-950 outline-none transition placeholder:text-zinc-400 focus:border-emerald-600 focus:ring-3 focus:ring-emerald-700/15"
-          placeholder="Nora Patel"
+          placeholder={t("displayNamePlaceholder")}
         />
       </div>
 
@@ -44,7 +46,7 @@ export function CreateUserForm() {
           htmlFor="username"
           className="text-sm font-semibold text-zinc-800"
         >
-          Username
+          {t("username")}
         </label>
         <input
           id="username"
@@ -62,7 +64,7 @@ export function CreateUserForm() {
           htmlFor="password"
           className="text-sm font-semibold text-zinc-800"
         >
-          Initial password
+          {t("initialPassword")}
         </label>
         <input
           id="password"
@@ -72,12 +74,14 @@ export function CreateUserForm() {
           minLength={8}
           autoComplete="new-password"
           className="h-11 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-950 outline-none transition placeholder:text-zinc-400 focus:border-emerald-600 focus:ring-3 focus:ring-emerald-700/15"
-          placeholder="Minimum 8 characters"
+          placeholder={t("minimumCharacters")}
         />
       </div>
 
       <fieldset className="grid gap-3">
-        <legend className="text-sm font-semibold text-zinc-800">Role</legend>
+        <legend className="text-sm font-semibold text-zinc-800">
+          {t("role")}
+        </legend>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="relative rounded-lg border border-zinc-200 bg-white p-4 transition has-checked:border-emerald-700 has-checked:bg-emerald-50">
             <input
@@ -88,10 +92,10 @@ export function CreateUserForm() {
               className="peer sr-only"
             />
             <span className="block text-sm font-semibold text-zinc-950">
-              Employee
+              {t("employee")}
             </span>
             <span className="mt-1 block text-sm text-zinc-600">
-              Can access the employee dashboard and time activity.
+              {t("employeeDescription")}
             </span>
           </label>
 
@@ -103,10 +107,10 @@ export function CreateUserForm() {
               className="peer sr-only"
             />
             <span className="block text-sm font-semibold text-zinc-950">
-              Admin
+              {t("admin")}
             </span>
             <span className="mt-1 block text-sm text-zinc-600">
-              Can manage users and view administrative dashboards.
+              {t("adminDescription")}
             </span>
           </label>
         </div>
@@ -117,7 +121,7 @@ export function CreateUserForm() {
           htmlFor="employeeCode"
           className="text-sm font-semibold text-zinc-800"
         >
-          Admin-assigned clock code
+          {t("clockCode")}
         </label>
         <input
           id="employeeCode"
@@ -129,7 +133,7 @@ export function CreateUserForm() {
           placeholder="123"
         />
         <p className="text-sm text-zinc-500">
-          Required for employees. Employees cannot create or change this code.
+          {t("clockCodeCreateHint")}
         </p>
       </div>
 
@@ -156,7 +160,7 @@ export function CreateUserForm() {
         ) : (
           <Save className="size-4" aria-hidden="true" />
         )}
-        {pending ? "Creating user..." : "Create user"}
+        {pending ? t("creatingUser") : t("createUser")}
       </button>
     </form>
   );

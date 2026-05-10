@@ -1,10 +1,13 @@
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { UserRound } from "lucide-react";
 import { LogoutButton } from "@/components/buttons/logout-button";
 import { auth } from "@/lib/auth";
+import { LanguageSwitcher } from "./language-switcher";
 import { LiveClock } from "./live-clock";
 
 export async function AppHeader() {
+  const t = await getTranslations("Header");
   const session = await auth();
   const username = session?.user?.name;
 
@@ -12,7 +15,7 @@ export async function AppHeader() {
     <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 border-b border-zinc-300/70 px-4 py-3 sm:px-6 lg:px-8">
       <Link href="/" className="min-w-0 flex-1">
         <p className="text-xs font-semibold uppercase text-emerald-800">
-          Employee clock
+          {t("eyebrow")}
         </p>
         <h1 className="mt-0.5 truncate text-xl font-semibold text-zinc-950 sm:text-2xl">
           Kranich Apotheke
@@ -20,6 +23,7 @@ export async function AppHeader() {
       </Link>
 
       <div className="flex shrink-0 items-center gap-2">
+        <LanguageSwitcher label={t("language")} />
         <LiveClock className="hidden sm:block" />
         {username ? (
           <>
@@ -28,7 +32,7 @@ export async function AppHeader() {
               <span className="max-w-20 truncate sm:max-w-36">{username}</span>
             </div>
             <LogoutButton
-              label="Logout"
+              label={t("logout")}
               className="border-zinc-300 px-3 sm:px-4"
             />
           </>
@@ -37,7 +41,7 @@ export async function AppHeader() {
             href="/login"
             className="inline-flex h-10 items-center justify-center rounded-lg bg-zinc-950 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-zinc-900/25"
           >
-            Admin Login
+            {t("adminLogin")}
           </Link>
         )}
       </div>

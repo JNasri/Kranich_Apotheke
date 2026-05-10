@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { useTranslations } from "next-intl";
 import { Loader2, Save } from "lucide-react";
 import {
   updateUser,
@@ -22,6 +23,7 @@ const initialState: UpdateUserState = {
 };
 
 export function EditUserForm({ user }: { user: EditableUser }) {
+  const t = useTranslations("UserForm");
   const [state, formAction, pending] = useActionState(updateUser, initialState);
 
   return (
@@ -30,7 +32,7 @@ export function EditUserForm({ user }: { user: EditableUser }) {
 
       <div className="grid gap-2">
         <label htmlFor="name" className="text-sm font-semibold text-zinc-800">
-          Display name
+          {t("displayName")}
         </label>
         <input
           id="name"
@@ -48,7 +50,7 @@ export function EditUserForm({ user }: { user: EditableUser }) {
           htmlFor="username"
           className="text-sm font-semibold text-zinc-800"
         >
-          Username
+          {t("username")}
         </label>
         <input
           id="username"
@@ -66,7 +68,7 @@ export function EditUserForm({ user }: { user: EditableUser }) {
           htmlFor="password"
           className="text-sm font-semibold text-zinc-800"
         >
-          New password
+          {t("newPassword")}
         </label>
         <input
           id="password"
@@ -75,12 +77,14 @@ export function EditUserForm({ user }: { user: EditableUser }) {
           minLength={8}
           autoComplete="new-password"
           className="h-11 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-950 outline-none transition placeholder:text-zinc-400 focus:border-emerald-600 focus:ring-3 focus:ring-emerald-700/15"
-          placeholder="Leave blank to keep current password"
+          placeholder={t("keepPasswordBlank")}
         />
       </div>
 
       <fieldset className="grid gap-3">
-        <legend className="text-sm font-semibold text-zinc-800">Role</legend>
+        <legend className="text-sm font-semibold text-zinc-800">
+          {t("role")}
+        </legend>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="relative rounded-lg border border-zinc-200 bg-white p-4 transition has-checked:border-emerald-700 has-checked:bg-emerald-50">
             <input
@@ -91,10 +95,10 @@ export function EditUserForm({ user }: { user: EditableUser }) {
               className="peer sr-only"
             />
             <span className="block text-sm font-semibold text-zinc-950">
-              Employee
+              {t("employee")}
             </span>
             <span className="mt-1 block text-sm text-zinc-600">
-              Can access the employee dashboard and time activity.
+              {t("employeeDescription")}
             </span>
           </label>
 
@@ -107,10 +111,10 @@ export function EditUserForm({ user }: { user: EditableUser }) {
               className="peer sr-only"
             />
             <span className="block text-sm font-semibold text-zinc-950">
-              Admin
+              {t("admin")}
             </span>
             <span className="mt-1 block text-sm text-zinc-600">
-              Can manage users and view administrative dashboards.
+              {t("adminDescription")}
             </span>
           </label>
         </div>
@@ -121,7 +125,7 @@ export function EditUserForm({ user }: { user: EditableUser }) {
           htmlFor="employeeCode"
           className="text-sm font-semibold text-zinc-800"
         >
-          Admin-assigned clock code
+          {t("clockCode")}
         </label>
         <input
           id="employeeCode"
@@ -134,8 +138,7 @@ export function EditUserForm({ user }: { user: EditableUser }) {
           placeholder="123"
         />
         <p className="text-sm text-zinc-500">
-          Required for employees. If you switch this user to Admin, the clock
-          code will be cleared.
+          {t("clockCodeEditHint")}
         </p>
       </div>
 
@@ -162,7 +165,7 @@ export function EditUserForm({ user }: { user: EditableUser }) {
         ) : (
           <Save className="size-4" aria-hidden="true" />
         )}
-        {pending ? "Saving changes..." : "Save changes"}
+        {pending ? t("savingChanges") : t("saveChanges")}
       </button>
     </form>
   );
