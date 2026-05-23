@@ -23,7 +23,7 @@ export async function AppHeader() {
       </Link>
 
       <div className="flex shrink-0 items-center gap-2">
-        <LanguageSwitcher label={t("language")} />
+      <LanguageSwitcher label={t("language")} />
         <LiveClock className="hidden sm:block" />
         {username ? (
           <>
