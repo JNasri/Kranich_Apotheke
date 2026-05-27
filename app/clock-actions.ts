@@ -1,12 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import {
   formatClockTimeInAppTimeZone,
   getDayRangeForInstantInAppTimeZone,
 } from "@/lib/app-time";
+import { consumeRateLimit, getClientIpFromHeaders } from "@/lib/rate-limit";
 
 export type ClockLookupState =
   | {
@@ -51,6 +53,21 @@ export async function findEmployeeByCode(
   code: string
 ): Promise<ClockLookupState> {
   const t = await getTranslations("ClockActions");
+  const requestHeaders = await headers();
+  const ip = getClientIpFromHeaders(requestHeaders);
+  const rateLimit = consumeRateLimit(`employee-code:${ip}`, {
+    maxRequests: 5,
+    windowMs: 30 * 1000,
+  });
+
+  if (!rateLimit.allowed) {
+    return {
+      status: "error",
+      message: t("rateLimited", {
+        seconds: rateLimit.retryAfterSeconds,
+      }),
+    };
+  }
 
   if (!/^\d{3}$/.test(code)) {
     return {

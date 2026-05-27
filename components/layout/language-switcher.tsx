@@ -6,9 +6,9 @@ import { useState, useTransition } from "react";
 import { setUserLocale } from "@/app/locale-actions";
 import { locales, type AppLocale } from "@/i18n/locales";
 
-const languageLabels: Record<AppLocale, string> = {
-  de: "Deutsch",
-  en: "English",
+const languageLogos: Record<AppLocale, string> = {
+  de: "🇩🇪",
+  en: "🇬🇧",
 };
 
 export function LanguageSwitcher({ label }: { label: string }) {
@@ -52,11 +52,11 @@ export function LanguageSwitcher({ label }: { label: string }) {
         value={selectedLocale}
         disabled={pending}
         onChange={(event) => handleChange(event.target.value)}
-        className="h-10 w-28 cursor-pointer appearance-none rounded-lg border border-zinc-300 bg-white px-3 pr-8 text-sm font-semibold text-zinc-700 shadow-sm transition hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-700/20 disabled:cursor-wait disabled:opacity-60"
+        className="h-10 w-16 cursor-pointer appearance-none rounded-lg border border-zinc-300 bg-white px-3 pr-8 text-center text-lg font-semibold text-zinc-700 shadow-sm transition hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-700/20 disabled:cursor-wait disabled:opacity-60"
       >
         {locales.map((availableLocale) => (
           <option key={availableLocale} value={availableLocale}>
-            {languageLabels[availableLocale]}
+            {languageLogos[availableLocale]}
           </option>
         ))}
       </select>

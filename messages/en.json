@@ -47,6 +47,7 @@
   },
   "ClockActions": {
     "enterCode": "Enter a 3-digit employee code.",
+    "rateLimited": "Too many code attempts. Please try again in {seconds} seconds.",
     "noMatch": "No employee matched that code.",
     "found": "Employee found.",
     "chooseEvent": "Choose clock in or clock out.",
@@ -59,6 +60,7 @@
   "LoginPage": {
     "verifying": "Verifying your credentials...",
     "failed": "Login failed. Please check your username and password.",
+    "rateLimited": "Too many login attempts. Please try again in 30 seconds.",
     "backToClock": "< back to clock",
     "title": "Kranich Apotheke",
     "subtitle": "Sign in to your account",

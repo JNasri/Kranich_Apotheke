@@ -47,6 +47,7 @@
   },
   "ClockActions": {
     "enterCode": "Gib einen 3-stelligen Mitarbeitercode ein.",
+    "rateLimited": "Zu viele Code-Versuche. Bitte versuche es in {seconds} Sekunden erneut.",
     "noMatch": "Kein Mitarbeiter passt zu diesem Code.",
     "found": "Mitarbeiter gefunden.",
     "chooseEvent": "Waehle Einstempeln oder Ausstempeln.",
@@ -59,6 +60,7 @@
   "LoginPage": {
     "verifying": "Zugangsdaten werden geprueft...",
     "failed": "Anmeldung fehlgeschlagen. Bitte Benutzername und Passwort pruefen.",
+    "rateLimited": "Zu viele Anmeldeversuche. Bitte versuche es in 30 Sekunden erneut.",
     "backToClock": "< Zurueck zur Uhr",
     "title": "Kranich Apotheke",
     "subtitle": "Melde dich in deinem Konto an",

@@ -33,7 +33,8 @@ export default function LoginPage() {
 
       if (!result?.ok || result.error) {
         toast.update("login", {
-          render: t("failed"),
+          render:
+            result?.code === "rate_limited" ? t("rateLimited") : t("failed"),
           type: "error",
           isLoading: false,
           autoClose: 2000,
