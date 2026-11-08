@@ -1,116 +1,156 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getLocale, getTranslations } from "next-intl/server";
-import { ArrowLeft, ShieldCheck, UserCog } from "lucide-react";
+import { getLocale } from "next-intl/server";
+import { ArrowLeft } from "lucide-react";
 import { EditUserForm } from "@/components/forms/edit-user-form";
+import { requireManager } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
+import { reactivateUser } from "@/app/(admin)/dashboard-admin/users/actions";
 
 export default async function EditUserPage({
   params,
 }: PageProps<"/dashboard-admin/users/edit/[id]">) {
-  const t = await getTranslations("EditUserPage");
-  const locale = await getLocale();
-  const { id } = await params;
-
-  const user = await prisma.user.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      name: true,
-      username: true,
-      role: true,
-      employeeCode: true,
-      createdAt: true,
-    },
-  });
-
-  if (!user) {
-    notFound();
-  }
+  const manager = await requireManager();
+  const [{ id }, locale] = await Promise.all([params, getLocale()]);
+  const de = locale === "de";
+  const scope = { id, pharmacyId: manager.pharmacyId };
+  const [user, configuredPinCount] = await Promise.all([
+    prisma.user.findFirst({
+      where: scope,
+      select: {
+        id: true,
+        name: true,
+        username: true,
+        role: true,
+        active: true,
+        canClock: true,
+        weeklyTargetMinutes: true,
+        createdAt: true,
+      },
+    }),
+    prisma.user.count({
+      where: {
+        ...scope,
+        OR: [{ pinHash: { not: null } }, { employeeCode: { not: null } }],
+      },
+    }),
+  ]);
+  if (!user) notFound();
+  const pinConfigured = configuredPinCount > 0;
 
   return (
-    <main className="flex-1 text-zinc-950">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
-        <section>
-          <Link
-            href="/dashboard-admin"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-zinc-600 transition hover:text-zinc-950"
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            {t("back")}
-          </Link>
-          <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <main className="page-shell">
+      <Link href="/dashboard-admin/team" className="button button-ghost w-fit">
+        <ArrowLeft size={16} aria-hidden="true" />
+        {de ? "Zurück zum Team" : "Back to team"}
+      </Link>
+      <div className="page-heading">
+        <div>
+          <h1>{user.name}</h1>
+        </div>
+      </div>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(240px,0.8fr)]">
+        <section className="panel" aria-labelledby="edit-account-title">
+          <div className="panel-header">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">
-                {t("eyebrow")}
-              </p>
-              <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-                {t("title", { name: user.name })}
-              </h1>
-              <p className="mt-1 max-w-2xl text-sm text-zinc-600">
-                {t("subtitle")}
-              </p>
-            </div>
-            <div className="flex size-12 items-center justify-center rounded-lg bg-emerald-700 text-white">
-              <UserCog className="size-6" aria-hidden="true" />
+              <h2 id="edit-account-title">
+                {de ? "Zugang & Arbeitszeit" : "Access & working time"}
+              </h2>
             </div>
           </div>
+          <div className="panel-body">
+            <EditUserForm
+              user={{
+                id: user.id,
+                name: user.name,
+                username: user.username,
+                role: user.role,
+                canClock: user.canClock,
+                weeklyTargetHours: user.weeklyTargetMinutes / 60,
+                pinConfigured,
+              }}
+            />
+          </div>
         </section>
-
-        <div className="grid gap-5 lg:grid-cols-[1fr_0.72fr]">
-          <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
-            <h2 className="text-lg font-semibold tracking-tight">
-              {t("accountDetails")}
+        <aside className="panel" aria-labelledby="account-summary-title">
+          <div className="panel-header">
+            <h2 id="account-summary-title">
+              {de ? "Kontostatus" : "Account status"}
             </h2>
-            <p className="mt-1 text-sm text-zinc-600">
-              {t("accountDetailsSubtitle")}
-            </p>
-            <div className="mt-6">
-              <EditUserForm user={user} />
-            </div>
-          </section>
-
-          <aside className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
-            <div className="flex size-10 items-center justify-center rounded-lg bg-amber-50 text-amber-700">
-              <ShieldCheck className="size-5" aria-hidden="true" />
-            </div>
-            <h2 className="mt-4 text-lg font-semibold tracking-tight">
-              {t("snapshot")}
-            </h2>
-            <dl className="mt-4 grid gap-4 text-sm">
+          </div>
+          <div className="panel-body stack">
+            <span
+              className={
+                user.active ? "badge badge-success w-fit" : "badge w-fit"
+              }
+            >
+              {user.active
+                ? de
+                  ? "Aktives Konto"
+                  : "Active account"
+                : de
+                  ? "Deaktiviertes Konto"
+                  : "Inactive account"}
+            </span>
+            {!user.active ? (
+              <form action={reactivateUser}>
+                <input type="hidden" name="id" value={user.id} />
+                <button className="button" type="submit">
+                  {de ? "Konto wieder aktivieren" : "Reactivate account"}
+                </button>
+              </form>
+            ) : null}
+            <dl className="grid gap-5 text-sm">
               <div>
-                <dt className="font-medium text-zinc-500">{t("username")}</dt>
-                <dd className="mt-1 font-semibold text-zinc-950">
+                <dt className="muted">{de ? "Benutzername" : "Username"}</dt>
+                <dd className="mt-1 break-words font-semibold">
                   @{user.username}
                 </dd>
               </div>
               <div>
-                <dt className="font-medium text-zinc-500">
-                  {t("currentRole")}
+                <dt className="muted">
+                  {de ? "Zugriffsrechte" : "Access role"}
                 </dt>
-                <dd className="mt-1 font-semibold text-zinc-950">
-                  {user.role === "ADMIN" ? t("admin") : t("employee")}
+                <dd className="mt-1 font-semibold">
+                  {user.role === "ADMIN"
+                    ? de
+                      ? "Verwaltung"
+                      : "Manager"
+                    : de
+                      ? "Teammitglied"
+                      : "Team member"}
                 </dd>
               </div>
               <div>
-                <dt className="font-medium text-zinc-500">{t("clockCode")}</dt>
-                <dd className="mt-1 font-semibold text-zinc-950">
-                  {user.employeeCode ?? t("none")}
+                <dt className="muted">
+                  {de ? "Terminal-PIN" : "Terminal PIN"}
+                </dt>
+                <dd className="mt-1 font-semibold">
+                  {pinConfigured
+                    ? de
+                      ? "Eingerichtet"
+                      : "Configured"
+                    : de
+                      ? "Noch nicht eingerichtet"
+                      : "Not configured"}
                 </dd>
               </div>
               <div>
-                <dt className="font-medium text-zinc-500">{t("created")}</dt>
-                <dd className="mt-1 font-semibold text-zinc-950">
-                  {user.createdAt.toLocaleDateString(locale, {
-                    month: "short",
+                <dt className="muted">
+                  {de ? "Konto angelegt am" : "Account created"}
+                </dt>
+                <dd className="mt-1 font-semibold">
+                  {new Intl.DateTimeFormat(locale, {
                     day: "numeric",
+                    month: "long",
                     year: "numeric",
-                  })}
+                    timeZone: "Europe/Berlin",
+                  }).format(user.createdAt)}
                 </dd>
               </div>
             </dl>
-          </aside>
-        </div>
+          </div>
+        </aside>
       </div>
     </main>
   );

@@ -1,0 +1,27 @@
+{
+	email {$ACME_EMAIL}
+	admin off
+}
+
+{$PHARMACY_DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 2MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		-Server
+	}
+	reverse_proxy app:3000 {
+		# Discard client-supplied forwarding headers at this public edge.
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Host {host}
+		header_up X-Forwarded-Proto {scheme}
+		header_up -X-Real-IP
+		flush_interval -1
+	}
+	# Access logging is intentionally opt-in: request paths may contain pairing
+	# material. Do not log cookies, tokens, medical data, or request bodies.
+}

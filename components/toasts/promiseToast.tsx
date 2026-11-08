@@ -1,4 +1,4 @@
-import { toast, ToastOptions } from 'react-toastify';
+import { toast, ToastOptions } from "react-toastify";
 
 interface PromiseToastProps {
   promise: Promise<unknown>;
@@ -13,7 +13,7 @@ export const promiseToast = ({
   pending,
   success,
   error,
-  options
+  options,
 }: PromiseToastProps) => {
   return toast.promise(
     promise,
@@ -26,6 +26,6 @@ export const promiseToast = ({
       position: "top-center",
       autoClose: 2000,
       ...options,
-    }
+    },
   );
 };

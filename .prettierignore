@@ -1,0 +1,8 @@
+node_modules
+.next
+app/generated
+package-lock.json
+test-results
+playwright-report
+.env*
+prisma/migrations

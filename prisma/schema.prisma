@@ -2,35 +2,168 @@ generator client {
   provider = "prisma-client"
   output   = "../app/generated/prisma"
 }
+
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
-
 
 enum Role {
   ADMIN
   EMPLOYEE
 }
 
+enum RequestType {
+  CORRECTION
+  LEAVE
+  SICK
+  OTHER
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  ACKNOWLEDGED
+  CANCELLED
+}
+
+model Pharmacy {
+  id           String            @id @default(cuid())
+  slug         String            @unique
+  name         String            @default("Apotheke")
+  logoUrl      String?
+  location     String            @default("Hauptstandort")
+  timeZone     String            @default("Europe/Berlin")
+  showPresence Boolean           @default(true)
+  createdAt    DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime          @updatedAt @db.Timestamptz(3)
+  users        User[]
+  timeEntries  TimeEntry[]
+  requests     EmployeeRequest[]
+  devices      Device[]
+  auditLogs    AuditLog[]
+}
+
 model User {
-  id          String      @id @default(cuid()) // cuid() = a safe unique ID
-  username    String      @unique // @unique = no duplicates allowed
-  password    String
-  name        String
-  role         Role        @default(EMPLOYEE) // new users are employees by default
-  employeeCode String?     @unique
-  createdAt    DateTime    @default(now())
-  // This is NOT a database column — it's a "relation" telling Prisma
-  // that one User can have many TimeEntries
-  timeEntries TimeEntry[]
+  id                  String            @id @default(cuid())
+  pharmacyId          String            @default("default-pharmacy")
+  pharmacy            Pharmacy          @relation(fields: [pharmacyId], references: [id])
+  username            String
+  password            String
+  name                String
+  role                Role              @default(EMPLOYEE)
+  active              Boolean           @default(true)
+  canClock            Boolean           @default(true)
+  weeklyTargetMinutes Int               @default(2400)
+  sessionVersion      Int               @default(0)
+  // Legacy PINs are upgraded on first use. New/reset PINs are hashed.
+  employeeCode        String?
+  pinHash             String?
+  mfaSecret           String?
+  mfaEnabled          Boolean           @default(false)
+  mfaLastCounter      BigInt?
+  mfaRecoveryHashes   String[]          @default([])
+  codeLookup          String?
+  createdAt           DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime          @updatedAt @db.Timestamptz(3)
+  timeEntries         TimeEntry[]
+  requests            EmployeeRequest[] @relation("Requester")
+  reviewedRequests    EmployeeRequest[] @relation("Reviewer")
+
+  @@unique([pharmacyId, username])
+  @@unique([pharmacyId, employeeCode])
+  @@unique([pharmacyId, codeLookup])
+  @@index([pharmacyId, active])
 }
 
 model TimeEntry {
-  id        String    @id @default(cuid())
-  clockIn   DateTime?
-  clockOut  DateTime? 
-  createdAt DateTime  @default(now())
-  userId    String
-  user      User      @relation(fields: [userId], references: [id])
+  id         String    @id @default(cuid())
+  pharmacyId String    @default("default-pharmacy")
+  pharmacy   Pharmacy  @relation(fields: [pharmacyId], references: [id])
+  clockIn    DateTime? @db.Timestamptz(3)
+  clockOut   DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @db.Timestamptz(3)
+  userId     String
+  user       User      @relation(fields: [userId], references: [id])
+  voidedAt   DateTime? @db.Timestamptz(3)
+  source     String    @default("TERMINAL")
+
+  @@index([pharmacyId, userId, clockIn])
+}
+
+model EmployeeRequest {
+  id           String        @id @default(cuid())
+  pharmacyId   String
+  pharmacy     Pharmacy      @relation(fields: [pharmacyId], references: [id])
+  userId       String
+  user         User          @relation("Requester", fields: [userId], references: [id])
+  type         RequestType
+  status       RequestStatus @default(PENDING)
+  startDate    DateTime      @db.Timestamptz(3)
+  endDate      DateTime      @db.Timestamptz(3)
+  message      String
+  reviewedById String?
+  reviewedBy   User?         @relation("Reviewer", fields: [reviewedById], references: [id])
+  reviewNote   String?
+  reviewedAt   DateTime?     @db.Timestamptz(3)
+  createdAt    DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @db.Timestamptz(3)
+
+  @@index([pharmacyId, status, createdAt])
+  @@index([userId, createdAt])
+}
+
+model Device {
+  id               String    @id @default(cuid())
+  pharmacyId       String
+  pharmacy         Pharmacy  @relation(fields: [pharmacyId], references: [id])
+  name             String
+  tokenHash        String?   @unique
+  pairingHash      String?   @unique
+  pairingExpiresAt DateTime? @db.Timestamptz(3)
+  revokedAt        DateTime? @db.Timestamptz(3)
+  pairedAt         DateTime? @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([pharmacyId, revokedAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  pharmacyId String
+  pharmacy   Pharmacy @relation(fields: [pharmacyId], references: [id])
+  occurredAt DateTime @default(now()) @db.Timestamptz(3)
+  actorId    String?
+  actorName  String
+  action     String
+  entityType String
+  entityId   String?
+  summary    String
+  reason     String?
+  before     Json?
+  after      Json?
+  metadata   Json?
+
+  @@index([pharmacyId, occurredAt, id])
+  @@index([pharmacyId, action, occurredAt])
+}
+
+model RateLimitBucket {
+  key     String   @id
+  count   Int
+  resetAt DateTime @db.Timestamptz(3)
+}
+
+model ClockReceipt {
+  id         String   @id
+  pharmacyId String
+  deviceId   String
+  userId     String
+  event      String
+  result     Json
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([pharmacyId, createdAt])
 }

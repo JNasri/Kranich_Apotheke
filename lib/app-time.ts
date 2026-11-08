@@ -59,7 +59,7 @@ export function getDateRangeInAppTimeZone(fromValue: string, toValue: string) {
   const startDate = parseDateAndTimeInAppTimeZone(startValue, "00:00");
   const endDate = parseDateAndTimeInAppTimeZone(
     addDaysToDateInputValue(endValue, 1),
-    "00:00"
+    "00:00",
   );
 
   if (!startDate || !endDate) return null;
@@ -85,25 +85,38 @@ export function getDayRangeForInstantInAppTimeZone(date: Date) {
 
 export function parseDateAndTimeInAppTimeZone(
   dateValue: string,
-  timeValue: string
+  timeValue: string,
 ) {
-  if (!isDateInputValue(dateValue) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(timeValue)) {
+  if (
+    !isDateInputValue(dateValue) ||
+    !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(timeValue)
+  ) {
     return null;
   }
 
   const [year, month, day] = dateValue.split("-").map(Number);
   const [hours, minutes] = timeValue.split(":").map(Number);
   const utcGuess = Date.UTC(year, month - 1, day, hours, minutes);
-  const firstOffset = getAppTimeZoneOffset(new Date(utcGuess));
-  const firstUtcTime = utcGuess - firstOffset;
-  const secondOffset = getAppTimeZoneOffset(new Date(firstUtcTime));
-  const utcTime =
-    secondOffset === firstOffset ? firstUtcTime : utcGuess - secondOffset;
-  const date = new Date(utcTime);
-
-  if (Number.isNaN(date.getTime())) return null;
-
-  return date;
+  // Check both sides of a DST transition. Reject nonexistent AND ambiguous wall times
+  // rather than silently moving an employee's attendance by an hour.
+  const offsets = new Set(
+    [-86400000, 0, 86400000].map((delta) =>
+      getAppTimeZoneOffset(new Date(utcGuess + delta)),
+    ),
+  );
+  const candidates = [...offsets]
+    .map((offset) => new Date(utcGuess - offset))
+    .filter((date) => {
+      const p = getZonedParts(date);
+      return (
+        p.year === year &&
+        p.month === month &&
+        p.day === day &&
+        p.hour === hours &&
+        p.minute === minutes
+      );
+    });
+  return candidates.length === 1 ? candidates[0] : null;
 }
 
 export function addDaysToDateInputValue(value: string, days: number) {
@@ -117,7 +130,15 @@ export function addDaysToDateInputValue(value: string, days: number) {
 }
 
 export function isDateInputValue(value: string) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  if (year < 1970 || year > 2100) return false;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
 }
 
 function getAppTimeZoneOffset(date: Date) {
@@ -128,7 +149,7 @@ function getAppTimeZoneOffset(date: Date) {
     parts.day,
     parts.hour,
     parts.minute,
-    parts.second
+    parts.second,
   );
 
   return zonedTime - date.getTime();
@@ -139,7 +160,7 @@ function getZonedParts(date: Date) {
   const values = Object.fromEntries(
     parts
       .filter((part) => part.type !== "literal")
-      .map((part) => [part.type, Number(part.value)])
+      .map((part) => [part.type, Number(part.value)]),
   );
 
   return {

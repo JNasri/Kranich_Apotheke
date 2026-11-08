@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { getViewer } from "@/lib/access";
 
 export default async function DashboardPage() {
-  const session = await auth();
-  const role = (session?.user as { role?: string } | undefined)?.role;
+  const user = await getViewer();
+  const role = user?.role;
 
   if (role === "ADMIN") {
     redirect("/dashboard-admin");

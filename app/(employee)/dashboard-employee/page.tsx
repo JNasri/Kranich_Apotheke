@@ -1,178 +1,300 @@
-import {
-  CalendarDays,
-  CheckCircle2,
-  Clock3,
-  History,
-  TimerReset,
-} from "lucide-react";
 import Link from "next/link";
-import { getLocale, getTranslations } from "next-intl/server";
+import { SignInDestinationReady } from "@/components/auth/sign-in-transition";
+import { getLocale } from "next-intl/server";
+import {
+  ArrowUpRight,
+  CalendarDays,
+  Check,
+  Clock3,
+  MessageSquarePlus,
+} from "lucide-react";
+import { requireUser } from "@/lib/access";
 import {
   APP_TIME_ZONE,
+  addDaysToDateInputValue,
   formatClockTimeInAppTimeZone,
+  formatDateInputValueInAppTimeZone,
+  getDateRangeInAppTimeZone,
 } from "@/lib/app-time";
-import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export default async function EmployeeDashboard() {
-  const t = await getTranslations("EmployeeDashboard");
+  const user = await requireUser();
   const locale = await getLocale();
-  const session = await auth();
-  const userId = (session?.user as { id?: string } | undefined)?.id;
-  const [openShift, recentEntries] = userId
-    ? await Promise.all([
-        prisma.timeEntry.findFirst({
-          where: { userId, clockIn: { not: null }, clockOut: null },
-          orderBy: { createdAt: "desc" },
-        }),
-        prisma.timeEntry.findMany({
-          where: { userId },
-          orderBy: { createdAt: "desc" },
-          take: 4,
-        }),
-      ])
-    : [null, []];
-
-  const displayName = session?.user?.name ?? t("there");
-  const initials = displayName
-    .split(" ")
-    .map((part) => part.charAt(0))
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-  const openShiftStartTime = openShift?.clockIn
-    ? formatTime(openShift.clockIn)
-    : null;
-
+  const de = locale === "de";
+  const now = new Date();
+  const today = formatDateInputValueInAppTimeZone(now);
+  const day = new Date(`${today}T12:00:00Z`).getUTCDay();
+  const weekStart = addDaysToDateInputValue(today, -((day + 6) % 7));
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const weekRange = getDateRangeInAppTimeZone(weekStart, today)!;
+  const monthRange = getDateRangeInAppTimeZone(monthStart, today)!;
+  const earliest =
+    weekRange.startDate < monthRange.startDate
+      ? weekRange.startDate
+      : monthRange.startDate;
+  const scope = {
+    pharmacyId: user.pharmacyId,
+    userId: user.id,
+    voidedAt: null,
+  };
+  const [openShift, recent, periodEntries, pendingRequests] = await Promise.all(
+    [
+      prisma.timeEntry.findFirst({
+        where: { ...scope, clockIn: { not: null }, clockOut: null },
+        orderBy: { clockIn: "desc" },
+        select: { clockIn: true },
+      }),
+      prisma.timeEntry.findMany({
+        where: scope,
+        orderBy: { clockIn: "desc" },
+        take: 8,
+        select: { id: true, clockIn: true, clockOut: true, createdAt: true },
+      }),
+      prisma.timeEntry.findMany({
+        where: {
+          ...scope,
+          clockIn: { not: null, lt: now },
+          OR: [{ clockOut: { gte: earliest } }, { clockOut: null }],
+        },
+        select: { clockIn: true, clockOut: true },
+      }),
+      prisma.employeeRequest.count({
+        where: {
+          pharmacyId: user.pharmacyId,
+          userId: user.id,
+          status: "PENDING",
+        },
+      }),
+    ],
+  );
+  const minutes = (start: Date) =>
+    periodEntries.reduce(
+      (sum, entry) =>
+        sum +
+        (entry.clockIn
+          ? Math.max(
+              0,
+              Math.min((entry.clockOut ?? now).getTime(), now.getTime()) -
+                Math.max(entry.clockIn.getTime(), start.getTime()),
+            ) / 60000
+          : 0),
+      0,
+    );
+  const weekMinutes = minutes(weekRange.startDate);
+  const progress =
+    user.weeklyTargetMinutes > 0
+      ? Math.min(100, (weekMinutes / user.weeklyTargetMinutes) * 100)
+      : 0;
+  const number = (value: number) =>
+    new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(
+      value / 60,
+    );
+  const date = (value: Date) =>
+    value.toLocaleDateString(locale, {
+      timeZone: APP_TIME_ZONE,
+      weekday: "short",
+      day: "2-digit",
+      month: "short",
+    });
   return (
-    <main className="flex-1 text-zinc-950">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
-        <section>
-          <h2 className="text-3xl font-semibold tracking-tight">
-            {t("title")}
-          </h2>
-          <p className="mt-1 text-sm text-zinc-600">
-            {t("subtitle")}
+    <main className="page-shell employee-page">
+      <SignInDestinationReady pathname="/dashboard-employee" />
+      <div className="page-heading">
+        <div>
+          <p className="muted">
+            {now.toLocaleDateString(locale, {
+              timeZone: APP_TIME_ZONE,
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+            })}
           </p>
-        </section>
-
-        <div className="grid gap-5 lg:grid-cols-[0.85fr_1.15fr]">
-          <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center gap-4">
-              <div className="flex size-14 items-center justify-center rounded-lg bg-emerald-700 text-lg font-semibold text-white">
-                {initials}
-              </div>
-              <div className="min-w-0">
-                <h2 className="truncate text-xl font-semibold tracking-tight">
-                  {t("hello", { name: displayName })}
-                </h2>
-                <p className="text-sm text-zinc-600">{t("account")}</p>
-              </div>
-            </div>
-
-            <div className="mt-6 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
-              <div className="flex items-center gap-2 text-sm font-semibold text-emerald-950">
-                {openShift ? (
-                  <Clock3 className="size-4" aria-hidden="true" />
-                ) : (
-                  <CheckCircle2 className="size-4" aria-hidden="true" />
-                )}
-                {openShift ? t("currentlyClockedIn") : t("readyForShift")}
-              </div>
-              <p className="mt-2 text-sm text-emerald-800">
-                {openShiftStartTime
-                  ? t("startedAt", { time: openShiftStartTime })
-                  : t("noOpenEntry")}
+          <h1>{de ? "Meine Arbeitszeit" : "My working time"}</h1>
+        </div>
+        {user.role === "ADMIN" ? (
+          <Link href="/dashboard-admin" className="button button-secondary">
+            {de ? "Zur Teamverwaltung" : "Team workspace"}
+            <ArrowUpRight size={16} aria-hidden="true" />
+          </Link>
+        ) : null}
+      </div>
+      <section className="employee-overview">
+        <div className="shift-card">
+          <div className="row justify-between">
+            <strong>{de ? "Aktuelle Schicht" : "Current shift"}</strong>
+            <Clock3 size={23} strokeWidth={1.4} aria-hidden="true" />
+          </div>
+          <span className="shift-status">
+            <span
+              className={
+                openShift
+                  ? "status-dot status-dot-light"
+                  : "status-dot status-dot-off"
+              }
+            />
+            {openShift
+              ? de
+                ? "Im Dienst"
+                : "On duty"
+              : de
+                ? "Ausgestempelt"
+                : "Clocked out"}
+          </span>
+          {openShift?.clockIn ? (
+            <p>
+              {`${de ? "Eingestempelt am" : "Clocked in on"} ${date(openShift.clockIn)}, ${formatClockTimeInAppTimeZone(openShift.clockIn)}`}
+            </p>
+          ) : null}
+          {user.canClock ? (
+            <Link className="button shift-button" href="/terminal">
+              {de ? "Zum Zeitterminal" : "Open time terminal"}
+              <ArrowUpRight size={17} aria-hidden="true" />
+            </Link>
+          ) : (
+            <p className="shift-notice">
+              {de
+                ? "Die Zeiterfassung ist für Ihr Konto nicht freigegeben."
+                : "Time tracking is disabled for your account."}
+            </p>
+          )}
+        </div>
+        <div className="panel week-card">
+          <div className="row justify-between">
+            <strong>{de ? "Diese Woche" : "This week"}</strong>
+            <CalendarDays size={20} strokeWidth={1.5} aria-hidden="true" />
+          </div>
+          <div className="week-value">
+            {number(weekMinutes)} <span>h</span>
+          </div>
+          <div
+            className="week-progress"
+            role="progressbar"
+            aria-label={de ? "Wochenziel" : "Weekly target"}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(progress)}
+          >
+            <span style={{ width: `${progress}%` }} />
+          </div>
+          <p>
+            {de ? "Wochenziel" : "Weekly target"}
+            <strong>{number(user.weeklyTargetMinutes)} h</strong>
+          </p>
+          <p className="muted">
+            {de
+              ? "Montag bis heute · laufende Schichten vorläufig"
+              : "Monday to today · running shifts provisional"}
+          </p>
+          <div className="month-total">
+            <span>{de ? "Dieser Monat" : "This month"}</span>
+            <strong>{number(minutes(monthRange.startDate))} h</strong>
+          </div>
+        </div>
+      </section>
+      <Link href="/dashboard-employee/requests" className="request-callout">
+        <span className="request-icon">
+          <MessageSquarePlus size={22} strokeWidth={1.5} aria-hidden="true" />
+        </span>
+        <span>
+          <strong>{de ? "Anfrage einreichen" : "Submit a request"}</strong>
+        </span>
+        {pendingRequests > 0 ? (
+          <span className="badge badge-warning">
+            {pendingRequests} {de ? "offen" : "pending"}
+          </span>
+        ) : null}
+        <ArrowUpRight size={19} aria-hidden="true" />
+      </Link>
+      <section className="panel">
+        <div className="panel-header">
+          <div>
+            <h2>{de ? "Letzte Zeiteinträge" : "Recent time entries"}</h2>
+          </div>
+        </div>
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>{de ? "Datum" : "Date"}</th>
+                <th>{de ? "Kommen" : "Clock in"}</th>
+                <th>{de ? "Gehen" : "Clock out"}</th>
+                <th>{de ? "Dauer" : "Duration"}</th>
+                <th>{de ? "Status" : "Status"}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recent.map((entry) => (
+                <tr key={entry.id}>
+                  <td>
+                    <strong>{date(entry.clockIn ?? entry.createdAt)}</strong>
+                  </td>
+                  <td className="tabular-nums">
+                    {entry.clockIn
+                      ? formatClockTimeInAppTimeZone(entry.clockIn)
+                      : "—"}
+                  </td>
+                  <td className="tabular-nums">
+                    {entry.clockOut ? (
+                      <>
+                        {formatClockTimeInAppTimeZone(entry.clockOut)}
+                        {entry.clockIn &&
+                        formatDateInputValueInAppTimeZone(entry.clockOut) !==
+                          formatDateInputValueInAppTimeZone(entry.clockIn) ? (
+                          <small>{date(entry.clockOut)}</small>
+                        ) : null}
+                      </>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td className="tabular-nums">
+                    {entry.clockIn && entry.clockOut
+                      ? `${number(Math.max(0, entry.clockOut.getTime() - entry.clockIn.getTime()) / 60000)} h`
+                      : "—"}
+                  </td>
+                  <td>
+                    <span
+                      className={
+                        entry.clockOut ? "badge" : "badge badge-success"
+                      }
+                    >
+                      {entry.clockOut ? (
+                        <>
+                          <Check size={12} aria-hidden="true" />
+                          {de ? "Erfasst" : "Recorded"}
+                        </>
+                      ) : (
+                        <>
+                          <span className="status-dot" />
+                          {de ? "Läuft" : "Running"}
+                        </>
+                      )}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!recent.length ? (
+            <div className="empty-state">
+              <Clock3 size={30} strokeWidth={1.3} aria-hidden="true" />
+              <h3>{de ? "Noch keine Zeiteinträge" : "No time entries yet"}</h3>
+              <p>
+                {de
+                  ? "Nach der ersten Schicht erscheinen hier Ihre Zeiteinträge."
+                  : "Your time entries will appear after your first shift."}
               </p>
             </div>
-
-            <div className="mt-5 grid gap-2">
-              <Link
-                href="/"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 active:translate-y-px"
-              >
-                <Clock3 className="size-4" aria-hidden="true" />
-                {t("openClock")}
-              </Link>
-              <button className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-4 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50">
-                <TimerReset className="size-4" aria-hidden="true" />
-                {t("requestCorrection")}
-              </button>
-            </div>
-          </section>
-
-          <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <h2 className="text-lg font-semibold tracking-tight">
-                  {t("recentEntries")}
-                </h2>
-                <p className="mt-1 text-sm text-zinc-600">
-                  {t("recentEntriesSubtitle")}
-                </p>
-              </div>
-              <div className="flex size-10 items-center justify-center rounded-lg bg-amber-50 text-amber-700">
-                <History className="size-5" aria-hidden="true" />
-              </div>
-            </div>
-
-            <div className="mt-5 divide-y divide-zinc-100">
-              {recentEntries.length > 0 ? (
-                recentEntries.map((entry) => (
-                  <div
-                    key={entry.id}
-                    className="grid gap-3 py-4 sm:grid-cols-[1fr_auto]"
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className="mt-0.5 flex size-9 items-center justify-center rounded-lg bg-zinc-100 text-zinc-700">
-                        <CalendarDays className="size-4" aria-hidden="true" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-zinc-950">
-                          {(entry.clockIn ?? entry.createdAt).toLocaleDateString(
-                            locale,
-                            {
-                              timeZone: APP_TIME_ZONE,
-                              weekday: "short",
-                              month: "short",
-                              day: "numeric",
-                            }
-                          )}
-                        </p>
-                        <p className="mt-1 text-sm text-zinc-500">
-                          {entry.clockIn
-                            ? formatTime(entry.clockIn)
-                            : t("noClockIn")}{" "}
-                          -{" "}
-                          {entry.clockOut
-                            ? formatTime(entry.clockOut)
-                            : t("inProgress")}
-                        </p>
-                      </div>
-                    </div>
-                    <span className="self-center rounded-full border border-zinc-200 px-2.5 py-1 text-xs font-semibold text-zinc-700">
-                      {entry.clockOut ? t("complete") : t("open")}
-                    </span>
-                  </div>
-                ))
-              ) : (
-                <div className="py-12 text-center">
-                  <p className="text-sm font-semibold text-zinc-950">
-                    {t("noEntries")}
-                  </p>
-                  <p className="mt-1 text-sm text-zinc-500">
-                    {t("noEntriesSubtitle")}
-                  </p>
-                </div>
-              )}
-            </div>
-          </section>
+          ) : null}
         </div>
-      </div>
+        <div className="panel-bottom">
+          <Link className="text-link" href="/dashboard-employee/requests">
+            {de ? "Korrektur anfragen" : "Request a correction"}
+            <ArrowUpRight size={15} aria-hidden="true" />
+          </Link>
+        </div>
+      </section>
     </main>
   );
-}
-
-function formatTime(date: Date) {
-  return formatClockTimeInAppTimeZone(date);
 }

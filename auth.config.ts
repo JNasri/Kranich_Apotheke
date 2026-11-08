@@ -1,35 +1,29 @@
-import type { NextAuthConfig } from "next-auth";
+﻿import type { NextAuthConfig } from "next-auth";
 
-type UserWithRole = {
-  role?: string;
-};
-
-type SessionUserWithRole = {
-  id?: string;
-  role?: string;
-};
-
+type Identity = { role?: string; pharmacyId?: string; sessionVersion?: number };
 export const authConfig = {
-  pages: {
-    signIn: "/login",
-  },
+  pages: { signIn: "/login" },
+  session: { strategy: "jwt", maxAge: 8 * 60 * 60 },
   callbacks: {
     async jwt({ token, user }) {
-      if (user && "role" in user) {
-        token.role = (user as UserWithRole).role;
+      if (user) {
+        const identity = user as typeof user & Identity;
+        token.role = identity.role;
+        token.pharmacyId = identity.pharmacyId;
+        token.sessionVersion = identity.sessionVersion;
       }
       return token;
     },
     async session({ session, token }) {
-      if (session.user) {
-        const sessionUser = session.user as typeof session.user &
-          SessionUserWithRole;
-        sessionUser.id = token.sub ?? "";
-        sessionUser.role =
-          typeof token.role === "string" ? token.role : undefined;
-      }
+      if (session.user)
+        Object.assign(session.user, {
+          id: token.sub,
+          role: token.role,
+          pharmacyId: token.pharmacyId,
+          sessionVersion: token.sessionVersion,
+        });
       return session;
     },
   },
-  providers: [], // We'll add the provider in lib/auth.ts
+  providers: [],
 } satisfies NextAuthConfig;

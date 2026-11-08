@@ -1,167 +1,182 @@
-"use client";
+﻿"use client";
 
-import { useActionState, useEffect, useRef } from "react";
-import { useTranslations } from "next-intl";
-import { Loader2, Save } from "lucide-react";
+import { useActionState, useState } from "react";
+import Link from "next/link";
+import { useLocale } from "next-intl";
+import { Loader2, UserPlus } from "lucide-react";
 import {
   createUser,
   type CreateUserState,
 } from "@/app/(admin)/dashboard-admin/users/new/actions";
 
-const initialState: CreateUserState = {
-  status: "idle",
-  message: "",
-};
+const initialState: CreateUserState = { status: "idle", message: "" };
 
 export function CreateUserForm() {
-  const t = useTranslations("UserForm");
+  const de = useLocale() === "de";
   const [state, formAction, pending] = useActionState(createUser, initialState);
-  const formRef = useRef<HTMLFormElement>(null);
-
-  useEffect(() => {
-    if (state.status === "success") {
-      formRef.current?.reset();
-    }
-  }, [state.status]);
+  const [canClock, setCanClock] = useState(true);
 
   return (
-    <form ref={formRef} action={formAction} className="grid gap-5">
-      <div className="grid gap-2">
-        <label htmlFor="name" className="text-sm font-semibold text-zinc-800">
-          {t("displayName")}
-        </label>
-        <input
-          id="name"
-          name="name"
-          required
-          minLength={2}
-          autoComplete="name"
-          className="h-11 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-950 outline-none transition placeholder:text-zinc-400 focus:border-emerald-600 focus:ring-3 focus:ring-emerald-700/15"
-          placeholder={t("displayNamePlaceholder")}
-        />
-      </div>
-
-      <div className="grid gap-2">
-        <label
-          htmlFor="username"
-          className="text-sm font-semibold text-zinc-800"
-        >
-          {t("username")}
-        </label>
-        <input
-          id="username"
-          name="username"
-          required
-          minLength={3}
-          autoComplete="username"
-          className="h-11 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-950 outline-none transition placeholder:text-zinc-400 focus:border-emerald-600 focus:ring-3 focus:ring-emerald-700/15"
-          placeholder="nora"
-        />
-      </div>
-
-      <div className="grid gap-2">
-        <label
-          htmlFor="password"
-          className="text-sm font-semibold text-zinc-800"
-        >
-          {t("initialPassword")}
-        </label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          required
-          minLength={8}
-          autoComplete="new-password"
-          className="h-11 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-950 outline-none transition placeholder:text-zinc-400 focus:border-emerald-600 focus:ring-3 focus:ring-emerald-700/15"
-          placeholder={t("minimumCharacters")}
-        />
-      </div>
-
-      <fieldset className="grid gap-3">
-        <legend className="text-sm font-semibold text-zinc-800">
-          {t("role")}
+    <form action={formAction} className="stack" aria-busy={pending}>
+      <fieldset disabled={pending} className="stack min-w-0 border-0 p-0">
+        <legend className="sr-only">
+          {de ? "Neues Teammitglied" : "New team member"}
         </legend>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="relative rounded-lg border border-zinc-200 bg-white p-4 transition has-checked:border-emerald-700 has-checked:bg-emerald-50">
+        <div className="form-grid">
+          <label className="field" htmlFor="create-name">
+            <span>{de ? "Vollständiger Name" : "Full name"}</span>
             <input
-              type="radio"
-              name="role"
-              value="EMPLOYEE"
-              defaultChecked
-              className="peer sr-only"
+              className="input"
+              id="create-name"
+              name="name"
+              required
+              minLength={2}
+              maxLength={100}
+              autoComplete="name"
             />
-            <span className="block text-sm font-semibold text-zinc-950">
-              {t("employee")}
-            </span>
-            <span className="mt-1 block text-sm text-zinc-600">
-              {t("employeeDescription")}
-            </span>
           </label>
-
-          <label className="relative rounded-lg border border-zinc-200 bg-white p-4 transition has-checked:border-emerald-700 has-checked:bg-emerald-50">
-            <input
-              type="radio"
-              name="role"
-              value="ADMIN"
-              className="peer sr-only"
-            />
-            <span className="block text-sm font-semibold text-zinc-950">
-              {t("admin")}
+          <label className="field" htmlFor="create-username">
+            <span>
+              {de
+                ? "Benutzername (3–80 Zeichen)"
+                : "Username (3–80 characters)"}
             </span>
-            <span className="mt-1 block text-sm text-zinc-600">
-              {t("adminDescription")}
+            <input
+              className="input"
+              id="create-username"
+              name="username"
+              required
+              minLength={3}
+              maxLength={80}
+              pattern="[a-zA-Z0-9._\-]{3,80}"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-describedby="create-username-help"
+            />
+            <span className="field-help" id="create-username-help">
+              {de
+                ? "Buchstaben, Ziffern sowie . _ -"
+                : "Letters, digits, and . _ -"}
             </span>
           </label>
         </div>
-      </fieldset>
-
-      <div className="grid gap-2">
-        <label
-          htmlFor="employeeCode"
-          className="text-sm font-semibold text-zinc-800"
-        >
-          {t("clockCode")}
+        <label className="field" htmlFor="create-password">
+          <span>
+            {de
+              ? "Startpasswort (12–256 Zeichen)"
+              : "Initial password (12–256 characters)"}
+          </span>
+          <input
+            className="input"
+            id="create-password"
+            name="password"
+            type="password"
+            required
+            minLength={12}
+            maxLength={256}
+            autoComplete="new-password"
+          />
         </label>
-        <input
-          id="employeeCode"
-          name="employeeCode"
-          inputMode="numeric"
-          pattern="[0-9]{3}"
-          maxLength={3}
-          className="h-11 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-950 outline-none transition placeholder:text-zinc-400 focus:border-emerald-600 focus:ring-3 focus:ring-emerald-700/15"
-          placeholder="123"
-        />
-        <p className="text-sm text-zinc-500">
-          {t("clockCodeCreateHint")}
-        </p>
-      </div>
-
-      {state.message ? (
-        <p
-          aria-live="polite"
-          className={
-            state.status === "success"
-              ? "rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800"
-              : "rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700"
-          }
-        >
-          {state.message}
-        </p>
-      ) : null}
-
-      <button
-        type="submit"
-        disabled={pending}
-        className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-700/25 disabled:pointer-events-none disabled:opacity-60"
+        <div className="form-grid">
+          <label className="field" htmlFor="create-role">
+            <span>{de ? "Zugriffsrechte" : "Access role"}</span>
+            <select
+              className="input"
+              id="create-role"
+              name="role"
+              defaultValue="EMPLOYEE"
+            >
+              <option value="EMPLOYEE">
+                {de ? "Teammitglied" : "Team member"}
+              </option>
+              <option value="ADMIN">{de ? "Verwaltung" : "Manager"}</option>
+            </select>
+          </label>
+          <label className="field" htmlFor="create-weekly-hours">
+            <span>
+              {de ? "Vertragliche Wochenstunden" : "Contracted weekly hours"}
+            </span>
+            <input
+              className="input"
+              id="create-weekly-hours"
+              name="weeklyTargetHours"
+              type="number"
+              required
+              min={0}
+              max={168}
+              step="any"
+              defaultValue={40}
+              inputMode="decimal"
+            />
+          </label>
+        </div>
+        <div className="stack rounded-lg border border-border bg-white p-6">
+          <label className="row items-start" htmlFor="create-can-clock">
+            <input
+              className="mt-1 size-5 shrink-0 accent-primary"
+              id="create-can-clock"
+              name="canClock"
+              type="checkbox"
+              checked={canClock}
+              onChange={(event) => setCanClock(event.target.checked)}
+            />
+            <span>
+              <strong>
+                {de ? "Zeiterfassung freigeben" : "Enable time tracking"}
+              </strong>
+            </span>
+          </label>
+          <label className="field" htmlFor="create-pin">
+            <span>
+              {canClock
+                ? de
+                  ? "Terminal-PIN (4–6 Ziffern)"
+                  : "Terminal PIN (4–6 digits)"
+                : de
+                  ? "Terminal-PIN (optional, 4–6 Ziffern)"
+                  : "Terminal PIN (optional, 4–6 digits)"}
+            </span>
+            <input
+              className="input"
+              id="create-pin"
+              name="employeeCode"
+              type="password"
+              inputMode="numeric"
+              pattern="[0-9]{4,6}"
+              minLength={4}
+              maxLength={6}
+              autoComplete="new-password"
+              required={canClock}
+            />
+          </label>
+        </div>
+      </fieldset>
+      <p
+        role={state.status === "error" ? "alert" : "status"}
+        aria-live="polite"
+        aria-atomic="true"
+        className={state.status === "error" ? "form-error" : "muted text-sm"}
       >
-        {pending ? (
-          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-        ) : (
-          <Save className="size-4" aria-hidden="true" />
-        )}
-        {pending ? t("creatingUser") : t("createUser")}
-      </button>
+        {pending
+          ? de
+            ? "Teammitglied wird angelegt …"
+            : "Creating team member …"
+          : (state.message.split(" / ")[de ? 0 : 1] ?? state.message)}
+      </p>
+      <div className="form-actions">
+        <button className="button" type="submit" disabled={pending}>
+          {pending ? (
+            <Loader2 size={17} className="animate-spin" aria-hidden="true" />
+          ) : (
+            <UserPlus size={17} aria-hidden="true" />
+          )}
+          {de ? "Teammitglied anlegen" : "Create team member"}
+        </button>
+        <Link className="button button-ghost" href="/dashboard-admin/team">
+          {de ? "Zurück zum Team" : "Back to team"}
+        </Link>
+      </div>
     </form>
   );
 }

@@ -25,7 +25,7 @@ export default auth((req) => {
       return NextResponse.redirect(new URL("/login", nextUrl));
     }
 
-    if (role !== "EMPLOYEE") {
+    if (role !== "EMPLOYEE" && role !== "ADMIN") {
       return NextResponse.redirect(new URL("/dashboard", nextUrl));
     }
   }
@@ -34,5 +34,7 @@ export default auth((req) => {
 });
 
 export const config = {
-  matcher: ["/((?!api|socket\\.io(?:/.*)?|_next/static|_next/image|favicon.ico).*)"],
+  matcher: [
+    "/((?!api|_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest).*)",
+  ],
 };

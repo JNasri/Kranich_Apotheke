@@ -1,5 +1,9 @@
-import { LogOut } from "lucide-react";
-import { signOut } from "@/lib/auth";
+"use client";
+
+import { useRef, useState, useTransition, type FormEvent } from "react";
+import { useLocale } from "next-intl";
+import { signOut } from "next-auth/react";
+import { Loader2, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type LogoutButtonProps = {
@@ -7,27 +11,59 @@ type LogoutButtonProps = {
   label?: string;
 };
 
-export function LogoutButton({
-  className,
-  label = "Abmelden",
-}: LogoutButtonProps) {
+export function LogoutButton({ className, label }: LogoutButtonProps) {
+  const de = useLocale() === "de";
+  const [pending, startTransition] = useTransition();
+  const [failed, setFailed] = useState(false);
+  const [signedOut, setSignedOut] = useState(false);
+  const inFlight = useRef(false);
+  const busy = pending || signedOut;
+
+  function logOut(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (inFlight.current || signedOut) return;
+    inFlight.current = true;
+    setFailed(false);
+    startTransition(async () => {
+      try {
+        await signOut({ redirectTo: "/login" });
+        setSignedOut(true);
+      } catch {
+        setFailed(true);
+      } finally {
+        inFlight.current = false;
+      }
+    });
+  }
+
   return (
-    <form
-      action={async () => {
-        "use server";
-        await signOut();
-      }}
-    >
+    <form onSubmit={logOut} aria-busy={busy} className="row flex-wrap">
       <button
         type="submit"
-        className={cn(
-          "inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-4 text-sm font-semibold text-zinc-700 shadow-sm transition hover:border-zinc-300 hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-zinc-900/10",
-          className
-        )}
+        disabled={busy}
+        className={cn("button button-secondary", className)}
       >
-        <LogOut className="size-4" aria-hidden="true" />
-        {label}
+        {busy ? (
+          <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+        ) : (
+          <LogOut size={16} aria-hidden="true" />
+        )}
+        {busy
+          ? de
+            ? "Wird abgemeldet …"
+            : "Signing out …"
+          : (label ?? (de ? "Abmelden" : "Sign out"))}
       </button>
+      <span role="status" className="sr-only">
+        {busy ? (de ? "Sie werden abgemeldet." : "Signing you out.") : ""}
+      </span>
+      {failed ? (
+        <p role="alert" className="field-help">
+          {de
+            ? "Abmelden fehlgeschlagen. Bitte erneut versuchen."
+            : "Sign out failed. Please try again."}
+        </p>
+      ) : null}
     </form>
   );
 }

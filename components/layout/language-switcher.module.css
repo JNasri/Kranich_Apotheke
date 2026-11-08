@@ -1,0 +1,225 @@
+.root {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  vertical-align: middle;
+}
+
+.trigger {
+  display: inline-flex;
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  border: 1px solid #d8dbe2;
+  border-radius: 999px;
+  background: #fff;
+  color: #20222b;
+  font-family: var(--font-manrope), sans-serif;
+  font-size: 0.74rem;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px #20222b06;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+.compact {
+  min-width: 44px;
+}
+
+.trigger:focus-visible,
+.retry:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+
+@media (hover: hover) {
+  .trigger:hover:not([aria-disabled="true"]) {
+    transform: translateY(-1px);
+    border-color: #20222b;
+    box-shadow: 0 3px 0 var(--accent);
+  }
+}
+
+.trigger[data-state="open"] {
+  border-color: var(--accent);
+  box-shadow: 0 3px 0 var(--accent);
+}
+
+.trigger[aria-disabled="true"] {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.icon {
+  display: inline-flex;
+  color: var(--accent);
+}
+
+.flag {
+  width: 23px;
+  height: 16px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 1px solid #20222b14;
+  border-radius: 3px;
+}
+
+.optionLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.spinner {
+  animation: spin 800ms linear infinite;
+}
+
+.menu {
+  /* The portal clears the terminal and dialog stacking contexts. */
+  z-index: 220;
+  width: min(12rem, calc(100vw - 32px));
+  max-width: var(--radix-dropdown-menu-content-available-width);
+  max-height: var(--radix-dropdown-menu-content-available-height);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid #dfe2e8;
+  border-radius: 15px;
+  background: #fff;
+  color: #20222b;
+  font-family: var(--font-manrope), sans-serif;
+  box-shadow:
+    0 14px 38px #20222b1a,
+    0 3px 8px #20222b08;
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+  animation: appear 140ms ease-out;
+}
+
+.option {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  color: #20222b;
+  font-size: 0.8rem;
+  font-weight: 650;
+  line-height: 1.4;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+}
+
+.option[data-state="checked"] {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.option[data-highlighted] {
+  background: #f0f2f6;
+  box-shadow: inset 0 0 0 1px #d8dbe2;
+}
+
+.option[data-state="checked"][data-highlighted] {
+  background: var(--accent-hover-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+
+.option[data-disabled] {
+  pointer-events: none;
+  opacity: 0.55;
+}
+
+.indicator {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+
+.feedback {
+  position: absolute;
+  z-index: 220;
+  top: calc(100% + 10px);
+  inset-inline-end: 0;
+  width: min(11rem, calc(100vw - 32px));
+  padding: 12px;
+  border: 1px solid var(--accent-border);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--accent-strong);
+  box-shadow: 0 8px 24px #20222b14;
+  font-size: 0.74rem;
+  line-height: 1.5;
+}
+
+.feedback p {
+  margin: 0 0 6px;
+}
+
+.retry {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-strong);
+  font: inherit;
+  font-weight: 750;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trigger {
+    transition: none;
+  }
+
+  .trigger:hover:not([aria-disabled="true"]) {
+    transform: none;
+  }
+
+  .menu,
+  .spinner {
+    animation: none;
+  }
+}

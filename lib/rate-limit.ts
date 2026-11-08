@@ -1,104 +1,43 @@
-type HeaderReader = {
-  get(name: string): string | null;
-};
+﻿import { createHash } from "node:crypto";
+import { prisma } from "@/lib/prisma";
 
-type RateLimitOptions = {
-  maxRequests: number;
-  windowMs: number;
-};
-
-type RateLimitEntry = {
-  count: number;
-  resetAt: number;
-};
-
-type RateLimitResult =
-  | {
-      allowed: true;
-      remaining: number;
-      retryAfterSeconds: 0;
-    }
-  | {
-      allowed: false;
-      remaining: 0;
-      retryAfterSeconds: number;
-    };
-
-const buckets = new Map<string, RateLimitEntry>();
-
+type HeaderReader = { get(name: string): string | null };
+type RateLimitOptions = { maxRequests: number; windowMs: number };
 export function getClientIpFromHeaders(headers: HeaderReader) {
-  const forwardedFor = headers.get("x-forwarded-for");
-
-  if (forwardedFor) {
-    return forwardedFor.split(",")[0]?.trim() || "unknown";
-  }
-
+  if (process.env.TRUST_PROXY !== "1") return "installation";
   return (
-    headers.get("x-real-ip") ??
-    headers.get("cf-connecting-ip") ??
+    headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    headers.get("x-real-ip") ||
     "unknown"
-  );
+  ).slice(0, 100);
 }
-
-export function consumeRateLimit(
+function keyHash(key: string) {
+  return createHash("sha256").update(key).digest("hex");
+}
+/** PostgreSQL upsert makes throttling shared across processes and persistent across restarts. */
+export async function consumePersistentRateLimit(
   key: string,
-  { maxRequests, windowMs }: RateLimitOptions
-): RateLimitResult {
-  const now = Date.now();
-  const existing = buckets.get(key);
-
-  if (!existing || existing.resetAt <= now) {
-    buckets.set(key, {
-      count: 1,
-      resetAt: now + windowMs,
-    });
-
-    return {
-      allowed: true,
-      remaining: maxRequests - 1,
-      retryAfterSeconds: 0,
-    };
-  }
-
-  if (existing.count >= maxRequests) {
-    return {
-      allowed: false,
-      remaining: 0,
-      retryAfterSeconds: Math.ceil((existing.resetAt - now) / 1000),
-    };
-  }
-
-  existing.count += 1;
-
+  options: RateLimitOptions,
+) {
+  const now = new Date();
+  const resetAt = new Date(now.getTime() + options.windowMs);
+  const [bucket] = await prisma.$queryRaw<
+    Array<{ count: number; resetAt: Date }>
+  >`
+    INSERT INTO "RateLimitBucket" ("key", "count", "resetAt") VALUES (${keyHash(key)}, 1, ${resetAt})
+    ON CONFLICT ("key") DO UPDATE SET
+      "count" = CASE WHEN "RateLimitBucket"."resetAt" <= ${now} THEN 1 ELSE LEAST("RateLimitBucket"."count" + 1, 1000000) END,
+      "resetAt" = CASE WHEN "RateLimitBucket"."resetAt" <= ${now} THEN ${resetAt} ELSE "RateLimitBucket"."resetAt" END
+    RETURNING "count", "resetAt"`;
   return {
-    allowed: true,
-    remaining: maxRequests - existing.count,
-    retryAfterSeconds: 0,
+    allowed: bucket.count <= options.maxRequests,
+    firstBlocked: bucket.count === options.maxRequests + 1,
+    retryAfterSeconds: Math.max(
+      1,
+      Math.ceil((bucket.resetAt.getTime() - now.getTime()) / 1000),
+    ),
   };
 }
-
-export function getRateLimitStatus(
-  key: string,
-  { maxRequests }: RateLimitOptions
-): RateLimitResult {
-  const now = Date.now();
-  const existing = buckets.get(key);
-
-  if (!existing || existing.resetAt <= now || existing.count < maxRequests) {
-    return {
-      allowed: true,
-      remaining: existing ? maxRequests - existing.count : maxRequests,
-      retryAfterSeconds: 0,
-    };
-  }
-
-  return {
-    allowed: false,
-    remaining: 0,
-    retryAfterSeconds: Math.ceil((existing.resetAt - now) / 1000),
-  };
-}
-
-export function resetRateLimit(key: string) {
-  buckets.delete(key);
+export async function resetPersistentRateLimit(key: string) {
+  await prisma.rateLimitBucket.deleteMany({ where: { key: keyHash(key) } });
 }

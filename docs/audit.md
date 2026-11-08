@@ -1,0 +1,23 @@
+# Audit scope and limits
+
+`public."AuditLog"` holds business audit events: the actor, action, affected entity, time and relevant before/after context. Row triggers on `Pharmacy`, `User`, `TimeEntry`, `EmployeeRequest` and `Device` record inserts, updates and deletes in the same transaction as the change. The application supplies transaction-local actor/action context and also inserts explicit security/export events. Trigger output excludes credential hashes and private request text according to the migration's redaction list. Managers can review/export audit history according to their role. Coverage depends on these triggers and implemented event-writing workflows; it does not include every database statement or every table.
+
+## Database protection
+
+The audit migration must install exception-raising PostgreSQL triggers that reject `UPDATE`, `DELETE` and `TRUNCATE` on `AuditLog`. A truncate guard must be a statement trigger. These protect historical rows against ordinary modification, including accidental owner-issued statements while the triggers remain enabled.
+
+The runtime connects as `apotheke_app`. It does not own the database, schema, tables, sequences or routines; it has no role memberships, superuser/role-creation privileges, table `TRUNCATE`/`TRIGGER`, schema `CREATE` or trigger-disabling parameter grant. It has `SELECT, INSERT` on audit rows and clock receipts, `SELECT, INSERT, UPDATE` on mutable business tables, `DELETE` only on rate-limit buckets, and no access to Prisma migration history. PostgreSQL's [privilege model](https://www.postgresql.org/docs/17/sql-grant.html) separates these grants from ownership. The permission job reapplies restrictions after migrations/restores and requires audit trigger event coverage. Direct routine execution and future owner routine defaults are revoked from the app/PUBLIC; existing triggers still invoke their functions.
+
+This makes the audit table append-only for the restricted application role. It does not make the database tamper-proof. The migration owner can alter schema/triggers, and a bootstrap superuser, host administrator, Docker operator or backup/storage administrator can replace or change the database. Keep their credentials out of the application container, limit operator access and record privileged maintenance independently.
+
+An attacker with application database credentials can still insert false audit events, spoof application-supplied actor context and change ordinary business rows outside the intended UI. Changes on covered tables still fire their row audit triggers, but operational tables and unimplemented event paths do not gain coverage automatically. Immutability triggers protect existing audit rows; they do not prove event authorship or validate every business operation. This is not a cryptographic ledger or an external timestamp authority.
+
+## Operational coverage
+
+The business audit is not a complete record of HTTP requests, all authentication failures/denied attempts, host access, arbitrary database administrator SQL, backup access or cloud-provider operations. Some explicit security events may be recorded by implemented application workflows; verify the released event-writing code and tests before claiming coverage. Other operational/security activity needs separately configured monitoring/logs. History begins with the audit migration's initialization marker; earlier activity cannot be reconstructed from it.
+
+Full database backups include audit rows, trigger definitions and migration history. Store encrypted copies off host with access controls, retention that ordinary application operators cannot silently shorten, and regular restore drills. A backup on the same server or the same writable Docker volume does not protect against host loss or a privileged attacker. Checksums detect accidental changes only when the checksum itself is trusted; they are not signatures.
+
+Restoring a snapshot replaces the visible history with history as of that backup. Preserve the failed/newer database, document the recovery externally, and reconcile later events before cutover. Do not silently discard newer business or audit events. Define retention and any legally required deletion with the responsible pharmacy/operator before production; ordinary app requests cannot erase immutable history.
+
+Avoid collecting medical diagnoses or patient data in workforce requests or audit context. Do not log credentials, PINs, authentication cookies, pairing codes or raw terminal tokens. Only the minimum administrative information needed for a workforce event should enter the audit record.

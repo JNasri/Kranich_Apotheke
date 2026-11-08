@@ -1,145 +1,15 @@
-"use server";
-
-import bcrypt from "bcryptjs";
+﻿"use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getTranslations } from "next-intl/server";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-
-export type UpdateUserState = {
-  status: "idle" | "success" | "error";
-  message: string;
-};
-
-const validRoles = new Set(["ADMIN", "EMPLOYEE"]);
-
+import { saveUser, type UserActionState } from "@/lib/users";
+export type UpdateUserState = UserActionState;
 export async function updateUser(
-  _previousState: UpdateUserState,
-  formData: FormData
+  _previous: UpdateUserState,
+  formData: FormData,
 ): Promise<UpdateUserState> {
-  const t = await getTranslations("UserActions");
-  const session = await auth();
-
-  if (!session?.user || (session.user as { role?: string }).role !== "ADMIN") {
-    return {
-      status: "error",
-      message: t("adminEditOnly"),
-    };
-  }
-
-  const id = String(formData.get("id") ?? "").trim();
-  const name = String(formData.get("name") ?? "").trim();
-  const username = String(formData.get("username") ?? "").trim().toLowerCase();
-  const password = String(formData.get("password") ?? "");
-  const role = String(formData.get("role") ?? "EMPLOYEE");
-  const employeeCode = String(formData.get("employeeCode") ?? "").trim();
-
-  if (!id) {
-    return {
-      status: "error",
-      message: t("missingUserId"),
-    };
-  }
-
-  if (name.length < 2) {
-    return {
-      status: "error",
-      message: t("displayNameMin"),
-    };
-  }
-
-  if (username.length < 3) {
-    return {
-      status: "error",
-      message: t("usernameMin"),
-    };
-  }
-
-  if (password.length > 0 && password.length < 8) {
-    return {
-      status: "error",
-      message: t("newPasswordMin"),
-    };
-  }
-
-  if (!validRoles.has(role)) {
-    return {
-      status: "error",
-      message: t("chooseRole"),
-    };
-  }
-
-  if (role === "EMPLOYEE" && !/^\d{3}$/.test(employeeCode)) {
-    return {
-      status: "error",
-      message: t("clockCodeDigits"),
-    };
-  }
-
-  const currentUser = await prisma.user.findUnique({
-    where: { id },
-    select: { id: true },
-  });
-
-  if (!currentUser) {
-    return {
-      status: "error",
-      message: t("userMissing"),
-    };
-  }
-
-  const existingUsername = await prisma.user.findFirst({
-    where: {
-      id: { not: id },
-      username: {
-        equals: username,
-        mode: "insensitive",
-      },
-    },
-    select: { id: true },
-  });
-
-  if (existingUsername) {
-    return {
-      status: "error",
-      message: t("usernameUsed"),
-    };
-  }
-
-  if (role === "EMPLOYEE") {
-    const existingCode = await prisma.user.findFirst({
-      where: {
-        id: { not: id },
-        employeeCode,
-      },
-      select: { id: true },
-    });
-
-    if (existingCode) {
-      return {
-        status: "error",
-        message: t("clockCodeUsed"),
-      };
-    }
-  }
-
-  const data = {
-    name,
-    username,
-    role: role as "ADMIN" | "EMPLOYEE",
-    employeeCode: role === "EMPLOYEE" ? employeeCode : null,
-    ...(password ? { password: await bcrypt.hash(password, 10) } : {}),
-  };
-
-  await prisma.user.update({
-    where: { id },
-    data,
-    select: { id: true },
-  });
-
+  const result = await saveUser(formData, true);
+  if (result.status !== "success") return result;
   revalidatePath("/dashboard-admin");
-  revalidatePath(`/dashboard-admin/users/edit/${id}`);
-
-  redirect("/dashboard-admin?user=updated");
+  revalidatePath("/dashboard-admin/team");
+  redirect("/dashboard-admin/team?user=updated");
 }

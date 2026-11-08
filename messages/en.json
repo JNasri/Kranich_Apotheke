@@ -1,6 +1,6 @@
 {
   "Metadata": {
-    "title": "Kranich Apotheke Time Tracking",
+    "title": "E-Apotheke · Team & Time",
     "description": "Employee time tracking for pharmacy teams"
   },
   "Header": {
@@ -16,9 +16,9 @@
     "loginSuccess": "Successfully signed in!",
     "userCreated": "User was created successfully.",
     "userUpdated": "User was updated successfully.",
-    "userDeleted": "User was deleted successfully.",
-    "selfDeleteDenied": "You cannot delete your own admin account.",
-    "deleteDenied": "Only admins can delete users."
+    "userDeleted": "Account deactivated. Time entries are retained.",
+    "selfDeleteDenied": "You cannot deactivate your own manager account.",
+    "deleteDenied": "Only managers can deactivate accounts."
   },
   "Loading": {
     "pleaseWait": "Please wait..."
@@ -27,7 +27,7 @@
     "enterCode": "Enter code",
     "employeeCode": "Employee code",
     "checkingCode": "Checking code...",
-    "startHint": "Use your 3-digit employee code to start.",
+    "startHint": "Enter your terminal PIN and press the check key.",
     "clear": "Clear",
     "deleteLastDigit": "Delete last digit",
     "checkingEmployeeCode": "Checking employee code",
@@ -46,23 +46,23 @@
     "clockedOutAt": "You clocked out at"
   },
   "ClockActions": {
-    "enterCode": "Enter a 3-digit employee code.",
+    "enterCode": "Enter a valid terminal PIN with 3–6 digits.",
     "rateLimited": "Too many code attempts. Please try again in {seconds} seconds.",
     "noMatch": "No employee matched that code.",
     "found": "Employee found.",
     "chooseEvent": "Choose clock in or clock out.",
-    "alreadyClockedIn": "{name} has already clocked in today.",
+    "alreadyClockedIn": "{name} already has an active clock-in.",
     "clockedIn": "{name} clocked in at {time}.",
-    "alreadyClockedOut": "{name} has already clocked out today.",
+    "alreadyClockedOut": "{name} has no active clock-in to close.",
     "notClockedIn": "{name} has not clocked in today.",
     "clockedOut": "{name} clocked out at {time}."
   },
   "LoginPage": {
     "verifying": "Verifying your credentials...",
     "failed": "Login failed. Please check your username and password.",
-    "rateLimited": "Too many login attempts. Please try again in 30 seconds.",
+    "rateLimited": "Too many login attempts. Please try again in 60 seconds.",
     "backToClock": "< back to clock",
-    "title": "Kranich Apotheke",
+    "title": "E-Apotheke",
     "subtitle": "Sign in to your account",
     "username": "Username",
     "password": "Password",
@@ -123,7 +123,7 @@
     "noDataSubtitle": "No employee hours match the selected day or period."
   },
   "EditClockRecordsModal": {
-    "recordRemovedToast": "Clock record removed.",
+    "recordRemovedToast": "Time entry voided.",
     "recordsSavedToast": "Clock records saved successfully.",
     "editRecord": "Edit record",
     "title": "Edit clock records",
@@ -148,11 +148,11 @@
     "loadingRecords": "Loading records...",
     "noRecords": "No records found. Use Add clock to create one.",
     "chooseEmployeeToLoad": "Choose an employee to load records.",
-    "removeTitle": "Remove clock record?",
-    "removeDescription": "Are you sure you want to remove this clock record? Existing records will be deleted from the database now.",
+    "removeTitle": "Void time entry?",
+    "removeDescription": "The time entry will be voided with a reason. Its history is retained.",
     "closeRemoveConfirmation": "Close remove clock record confirmation",
     "cancel": "Cancel",
-    "removeRecord": "Remove record",
+    "removeRecord": "Void entry",
     "dateRequired": "Date required",
     "clockInRequired": "Clock-in required",
     "useHHmm": "Use HH:mm",
@@ -183,7 +183,7 @@
     "displayNamePlaceholder": "Nora Patel",
     "username": "Username",
     "initialPassword": "Initial password",
-    "minimumCharacters": "Minimum 8 characters",
+    "minimumCharacters": "12–256 characters",
     "newPassword": "New password",
     "keepPasswordBlank": "Leave blank to keep current password",
     "role": "Role",
@@ -191,9 +191,9 @@
     "employeeDescription": "Can access the employee dashboard and time activity.",
     "admin": "Admin",
     "adminDescription": "Can manage users and view administrative dashboards.",
-    "clockCode": "Admin-assigned clock code",
-    "clockCodeCreateHint": "Required for employees. Employees cannot create or change this code.",
-    "clockCodeEditHint": "Required for employees. If you switch this user to Admin, the clock code will be cleared.",
+    "clockCode": "Terminal PIN",
+    "clockCodeCreateHint": "4–6 digits. Required when time tracking is enabled.",
+    "clockCodeEditHint": "Leave blank to keep the current PIN. New PIN: 4–6 digits.",
     "creatingUser": "Creating user...",
     "createUser": "Create user",
     "savingChanges": "Saving changes...",
@@ -204,10 +204,10 @@
     "adminEditOnly": "Only admins can edit users.",
     "displayNameMin": "Enter a display name with at least 2 characters.",
     "usernameMin": "Choose a username with at least 3 characters.",
-    "initialPasswordMin": "Use an initial password with at least 8 characters.",
-    "newPasswordMin": "Use a new password with at least 8 characters.",
+    "initialPasswordMin": "Use an initial password with 12–256 characters.",
+    "newPasswordMin": "Use a new password with 12–256 characters.",
     "chooseRole": "Choose either Employee or Admin for the role.",
-    "clockCodeDigits": "Employee clock codes must be exactly 3 digits.",
+    "clockCodeDigits": "New terminal PINs must have 4–6 digits.",
     "usernameUsed": "That username is already in use.",
     "clockCodeUsed": "That employee clock code is already in use.",
     "missingUserId": "Missing user id.",
@@ -262,12 +262,12 @@
     "noEntriesSubtitle": "Your clock activity will show up after your first shift."
   },
   "DeleteUserButton": {
-    "deleteUser": "Delete {name}",
-    "title": "Delete user?",
-    "description": "Are you sure you want to delete this user? Their saved time entries will be removed too.",
-    "close": "Close delete confirmation",
+    "deleteUser": "Deactivate {name}",
+    "title": "Deactivate account?",
+    "description": "Sign-in and time tracking will be disabled. Saved time entries and history are retained.",
+    "close": "Close confirmation",
     "cancel": "Cancel",
-    "delete": "Delete user"
+    "delete": "Deactivate account"
   },
   "LegacyLoginForm": {
     "title": "Login to your account",

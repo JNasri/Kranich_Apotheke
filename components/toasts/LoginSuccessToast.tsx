@@ -35,14 +35,11 @@ function SuccessToastHandler() {
         {
           position: "top-center",
           autoClose: 1600,
-        }
+        },
       );
     }
 
-    if (
-      userStatus === "delete-denied" ||
-      userStatus === "self-delete-denied"
-    ) {
+    if (userStatus === "delete-denied" || userStatus === "self-delete-denied") {
       toast.error(
         userStatus === "self-delete-denied"
           ? t("selfDeleteDenied")
@@ -50,7 +47,7 @@ function SuccessToastHandler() {
         {
           position: "top-center",
           autoClose: 2200,
-        }
+        },
       );
     }
 
@@ -58,7 +55,9 @@ function SuccessToastHandler() {
       const params = new URLSearchParams(searchParams.toString());
       params.delete("login");
       params.delete("user");
-      const newUrl = params.toString() ? `${pathname}?${params.toString()}` : pathname;
+      const newUrl = params.toString()
+        ? `${pathname}?${params.toString()}`
+        : pathname;
       window.history.replaceState(null, "", newUrl);
     }
   }, [searchParams, pathname, t]);

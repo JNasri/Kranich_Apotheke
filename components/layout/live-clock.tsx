@@ -1,43 +1,47 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale } from "next-intl";
+import { Clock3 } from "lucide-react";
+import { APP_TIME_ZONE } from "@/lib/app-time";
 import { cn } from "@/lib/utils";
 
-type LiveClockProps = {
+export function LiveClock({
+  className,
+  initialTime,
+}: {
   className?: string;
-};
-
-export function LiveClock({ className }: LiveClockProps) {
+  initialTime?: string;
+}) {
   const locale = useLocale();
-  const t = useTranslations("LiveClock");
-  const [displayTime, setDisplayTime] = useState("");
-
+  const [time, setTime] = useState(initialTime || "");
+  const formatter = new Intl.DateTimeFormat("en-GB", {
+    timeZone: APP_TIME_ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
   useEffect(() => {
-    const formatter = new Intl.DateTimeFormat(locale, {
-      weekday: "short",
-      hour: "numeric",
-      minute: "2-digit",
-    });
-
-    function updateDisplayTime() {
-      setDisplayTime(formatter.format(new Date()));
-    }
-
-    updateDisplayTime();
-    const intervalId = window.setInterval(updateDisplayTime, 30_000);
-
-    return () => window.clearInterval(intervalId);
-  }, [locale]);
-
+    const update = () => {
+      if (!document.hidden) setTime(new Date().toISOString());
+    };
+    update();
+    const interval = window.setInterval(update, 1_000);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
   return (
-    <div
-      className={cn(
-        "rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm font-semibold text-zinc-700 shadow-sm",
-        className
-      )}
+    <time
+      dateTime={time || undefined}
+      aria-label={locale === "de" ? "Aktuelle Uhrzeit" : "Current time"}
+      className={cn("live-clock", className)}
     >
-      {displayTime || t("ready")}
-    </div>
+      <Clock3 size={18} strokeWidth={1.8} aria-hidden="true" />
+      <span>{time ? formatter.format(new Date(time)) : "--:--:--"}</span>
+    </time>
   );
 }

@@ -1,0 +1,136 @@
+# Use an explicit unique --project-name and --env-file for every installation.
+# No fixed container names, external database ports, or globally named volumes.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: apotheke_admin
+      POSTGRES_DB: apotheke
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=trust
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?Set DB_OWNER_PASSWORD}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Set DB_APP_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./deployment/postgres/init-roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    networks: [database]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    stop_grace_period: 60s
+    logging: *logging
+
+  migrate:
+    profiles: [ops]
+    image: ${MIGRATION_IMAGE:?Set MIGRATION_IMAGE}
+    build:
+      context: .
+      target: migration
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: apotheke
+      DB_USER: apotheke_owner
+      DB_PASSWORD: ${DB_OWNER_PASSWORD:?Set DB_OWNER_PASSWORD}
+      PHARMACY_SLUG: ${PHARMACY_SLUG:-apotheke}
+      PHARMACY_NAME: ${PHARMACY_NAME:-Apotheke}
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET}
+      PIN_LOOKUP_SECRET: ${PIN_LOOKUP_SECRET:-}
+    networks: [database]
+    depends_on:
+      db:
+        condition: service_healthy
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    logging: *logging
+
+  permissions:
+    profiles: [ops]
+    image: postgres:17-bookworm
+    entrypoint: [sh, /deployment/postgres/apply-permissions.sh]
+    environment:
+      PGHOST: db
+      PGDATABASE: apotheke
+      PGUSER: apotheke_admin
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - ./deployment/postgres:/deployment/postgres:ro
+    networks: [database]
+    depends_on:
+      db:
+        condition: service_healthy
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    logging: *logging
+
+  app:
+    image: ${APP_IMAGE:?Set APP_IMAGE}
+    build:
+      context: .
+      target: runtime
+    restart: unless-stopped
+    init: true
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: apotheke
+      DB_USER: apotheke_app
+      DB_PASSWORD: ${DB_APP_PASSWORD:?Set DB_APP_PASSWORD}
+      PHARMACY_SLUG: ${PHARMACY_SLUG:-apotheke}
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET}
+      PIN_LOOKUP_SECRET: ${PIN_LOOKUP_SECRET:-}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      AUTH_URL: https://${PHARMACY_DOMAIN:?Set PHARMACY_DOMAIN}
+      AUTH_TRUST_HOST: "true"
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
+    networks: [database, edge]
+    depends_on:
+      db:
+        condition: service_healthy
+    stop_grace_period: 30s
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    logging: *logging
+
+  caddy:
+    profiles: [edge]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      PHARMACY_DOMAIN: ${PHARMACY_DOMAIN:?Set PHARMACY_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./deployment/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [edge]
+    depends_on:
+      app:
+        condition: service_healthy
+    security_opt: [no-new-privileges:true]
+    logging: *logging
+
+networks:
+  database:
+    internal: true
+  edge: {}
+
+volumes:
+  postgres_data: {}
+  caddy_data: {}
+  caddy_config: {}
